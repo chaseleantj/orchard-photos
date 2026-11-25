@@ -39,10 +39,10 @@ function Popover({ label, anchor, align = 'end', focus, className, onClose, onKe
   return <dialog ref={ref} tabIndex={-1} className={className} aria-label={label} onKeyDown={onKeyDown} onCancel={e => { e.stopPropagation(); onClose(); }} onClick={e => { if (e.target !== e.currentTarget) return; const r = ref.current!.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose(); }}>{children}</dialog>;
 }
 
-function Panel({ title, anchor, align, onClose, children }: { title: string; anchor: HTMLElement | null; align?: 'start' | 'end'; onClose: () => void; children: React.ReactNode }) {
+function Panel({ title, anchor, align, className = 'panel', onClose, children }: { title: string; anchor: HTMLElement | null; align?: 'start' | 'end'; className?: string; onClose: () => void; children: React.ReactNode }) {
   // The header gains an edge once the body has scrolled under it.
   const [scrolled, setScrolled] = useState(false);
-  return <Popover label={title} anchor={anchor} align={align} className="panel" onClose={onClose}>
+  return <Popover label={title} anchor={anchor} align={align} className={className} onClose={onClose}>
     <header className={scrolled ? 'scrolled' : undefined}><h2>{title}</h2><button className="icon-button" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><X /></button></header>
     <div className="panel-body" onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>{children}</div>
   </Popover>;
@@ -105,7 +105,7 @@ export function FilterPanel({ filters, anchor, onApply, onClose }: { filters: Fi
     ...(draft.type && !types.some(t => t.type === draft.type) ? [{ value: draft.type, label: typeLabel(draft.type), note: 'No images' }] : []),
     ...types.map(t => ({ value: t.type, label: typeLabel(t.type), note: t.count.toLocaleString() })),
   ] : [];
-  return <Panel title="Filters" anchor={anchor} onClose={onClose}>
+  return <Panel title="Filters" anchor={anchor} className="panel filters" onClose={onClose}>
     <fieldset className="field"><legend>File type</legend>
       <Dropdown label="File type" value={draft.type} choices={typeChoices} placeholder={error ? 'Types unavailable' : 'Loading types…'} onChange={type => change({ type })} />
     </fieldset>

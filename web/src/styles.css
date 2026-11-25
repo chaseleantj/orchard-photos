@@ -76,9 +76,12 @@ main { grid-row: 3; }
 .side-toggle { margin-left: calc(var(--inset) * -1); }
 /* The sidebar itself shows that it is open, so its button is marked only while hovered. */
 .side-toggle[aria-expanded='true']:not(:hover, :focus-visible) { background: none; }
-.open-folder { flex-shrink: 1; min-width: 0; max-width: clamp(120px, 16vw, 280px); gap: var(--s1); }
+.open-folder { flex-shrink: 1; min-width: 0; max-width: clamp(150px, 18vw, 280px); }
 .open-folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.open-folder svg { color: var(--muted); }
+/* The arrow that says it opens a menu is quieter than the folder it names. */
+.open-folder svg:last-child { color: var(--muted); }
+/* A phone's width keeps the name and lets its icon go. */
+@media (max-width: 480px) { .open-folder svg:first-child { display: none; } }
 /* The wordmark leads the search bar, and the two are centred together. As the window narrows, it gives up its letters
    first, then Grid and Map their names. With no folder open there is no search bar, and it starts the header. */
 .wordmark { grid-column: 2; padding: 0; min-height: var(--s10); display: flex; align-items: center; }
@@ -86,13 +89,17 @@ main { grid-row: 3; }
 .lockup { width: auto; height: 26px; }
 .lockup path, .welcome-mark path, .compact-mark path { fill: currentColor; }
 .compact-mark { display: none; width: 30px; height: 30px; }
-@media (max-width: 970px) { .wordmark .lockup { display: none; } .compact-mark { display: block; } }
+@media (max-width: 990px) { .wordmark .lockup { display: none; } .compact-mark { display: block; } }
 .welcome-mark { width: var(--s16); height: var(--s16); margin-bottom: var(--s4); }
 .header-actions { grid-column: -2; display: flex; gap: var(--s1); justify-content: flex-end; }
-/* Grid or map, beside the filters that narrow either. In the smallest window with one row, the header's groups also
-   sit a step closer. */
-.view-switch { display: flex; gap: var(--s1); margin-right: var(--s1); }
-@media (max-width: 870px) { .header { gap: var(--s4); } .view-switch .text-button { width: var(--control); padding: 0; } .view-switch span { display: none; } }
+/* Grid or map: one switch, a track of the bar's ground with the view shown raised on it in the surface's, as the search
+   bar's own button is. Its corners nest inside the track's. In the smallest window with one row, the two are named by
+   their icons alone, and the header's groups sit a step closer. */
+.view-switch { display: flex; padding: var(--s1); margin-right: var(--s1); background: var(--soft); border-radius: var(--control-radius); }
+.view-switch .text-button { height: var(--control-nested); border-radius: var(--radius); color: var(--muted); }
+.view-switch .text-button:is(:hover, :focus-visible, [aria-pressed='true']) { background: none; color: var(--ink); }
+.view-switch .text-button[aria-pressed='true'] { background: var(--surface); }
+@media (max-width: 910px) { .header { gap: var(--s4); } .view-switch .text-button { width: var(--control-nested); padding: 0; } .view-switch span { display: none; } }
 /* The bar is a pill and its buttons are discs inset by the same amount on every side, so the last one is concentric
    with the bar's rounded end. The leading icon or image fills a slot of the same size, so both ends balance. */
 .search { --search-button: calc(var(--search-height) - var(--search-inset) * 2); grid-column: 3; height: var(--search-height); display: flex; align-items: center; gap: var(--search-inset); background: var(--soft); border-radius: var(--pill); padding: 0 var(--search-inset); }
@@ -202,6 +209,8 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .panel-body > :first-child { margin-top: 0; }
 .panel-body > :last-child { margin-bottom: 0; }
 .panel h3 { font-size: inherit; font-weight: 400; margin: 0 0 var(--s1); }
+/* The filters are two short fields, so their panel is narrower than one that lists folders. */
+.filters { width: min(280px, var(--panel-width)); }
 .menu { padding: var(--s2); }
 /* The version's menu is as wide as its longest item. */
 .about-menu { width: max-content; }
@@ -213,7 +222,7 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .menu-rule { border: 0; border-top: 1px solid var(--line); margin: var(--s2) 0; }
 .field { margin: 0 0 var(--s6); padding: 0; border: none; }
 .field legend, .field > label { display: block; color: var(--muted); margin-bottom: var(--s2); padding: 0; }
-.date-inputs { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); }
+.date-inputs { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s3); }
 .date-inputs input, .dropdown { min-width: 0; width: 100%; height: var(--control); border: 1px solid var(--line); border-radius: var(--control-radius); background: transparent; padding: 0 var(--s3); transition: border-color var(--motion) var(--ease); }
 .date-inputs input:is(:hover, :focus-visible), .dropdown:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) { border-color: var(--muted); background: transparent; }
 /* A dropdown reads as a field: its choice, a muted count, and the arrow at the right. Its menu lists each choice the

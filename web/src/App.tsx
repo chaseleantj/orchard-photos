@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { ChartScatter, ChevronDown, Image as ImageIcon, LayoutGrid, Moon, PanelLeft, Search, SlidersHorizontal, Sun, X } from 'lucide-react';
+import { ChartScatter, ChevronDown, FolderOpen, Image as ImageIcon, LayoutGrid, Moon, PanelLeft, Search, SlidersHorizontal, Sun, X } from 'lucide-react';
 import Gallery from './Gallery';
 import type { GalleryHandle } from './Gallery';
 import Timeline from './Timeline';
@@ -365,6 +365,7 @@ export default function App() {
   const [referenceFailed, setReferenceFailed] = useState(false);
   useEffect(() => setReferenceFailed(false), [reference]);
   // The timeline belongs to the date-ordered grid; it is kept through live refreshes and dropped when the filters change.
+  // It waits for the dated list after a search is cleared, since it places itself by the first month's heading.
   const [timeline, setTimeline] = useState<{ key: string; data: TimelineData } | null>(null);
   const timelineKey = JSON.stringify({ root, ...filterParams(filters) });
   useEffect(() => {
@@ -375,7 +376,7 @@ export default function App() {
       .catch(e => { if (e.name !== 'AbortError') setTimeline(null); });
     return () => controller.abort();
   }, [ready, mapped, searching, timelineKey, revision, live]); // eslint-disable-line react-hooks/exhaustive-deps
-  const timelineShown = !!timeline && timeline.key === timelineKey && !mapped && !searching && !!items.length && timeline.data.months.length > 1 && timeline.data.total > TIMELINE_MIN;
+  const timelineShown = !!timeline && timeline.key === timelineKey && !mapped && !searching && dated && !!items.length && timeline.data.months.length > 1 && timeline.data.total > TIMELINE_MIN;
   const scan = library?.scan;
   const scanBusy = scan?.state === 'scanning';
   // While new results load, the map keeps lighting the previous matches instead of flashing back to everything.
@@ -402,7 +403,7 @@ export default function App() {
     <header ref={headerRef} className="header" data-welcome={(status && !folder) || undefined}>
       {ready && <div className="header-start">
         {library && <button ref={sidebarButton} className="icon-button side-toggle" aria-label={expanded ? 'Hide sidebar' : 'Show sidebar'} title={expanded ? 'Hide sidebar' : 'Show sidebar'} aria-keyshortcuts="Meta+B Control+B" aria-controls="sidebar" aria-expanded={expanded} onClick={toggleSidebar}><PanelLeft /></button>}
-        <button ref={anchors.folder} className="text-button open-folder" title={`${folder.path}. Choose another folder`} aria-haspopup="dialog" aria-expanded={panel === 'folder'} onClick={() => setPanel('folder')}><span>{folder.name}</span><ChevronDown /></button>
+        <button ref={anchors.folder} className="text-button open-folder" title={`${folder.path}. Choose another folder`} aria-haspopup="dialog" aria-expanded={panel === 'folder'} onClick={() => setPanel('folder')}><FolderOpen /><span>{folder.name}</span><ChevronDown /></button>
       </div>}
       <button className="wordmark" onClick={reset} aria-label={`${APP_NAME}, show every image`}><Lockup /><Mark className="compact-mark" /></button>
       {ready && <form ref={anchors.search} className="search" data-drop={overSearch ? 'over' : dragging ? 'ready' : undefined} role="search" onSubmit={e => { e.preventDefault(); setSimilar(''); setUpload(null); setAskedMode(effectiveMode); setSubmitted(query.trim()); }}>
