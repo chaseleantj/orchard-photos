@@ -61,7 +61,7 @@ Check these, in order:
 - **Files Orchard can't read.** Damaged, empty and very large files are skipped, as are folders it can't open. Reloading with **⌘R** (Ctrl+R elsewhere) tries those files again, for when you've fixed their permissions or downloaded them.
 - **Hidden files and Photos libraries.** Both are skipped inside a folder. To browse your Photos library, see [Apple Photos](using-orchard.md#apple-photos).
 - **Duplicates.** Identical copies show once, and near-duplicates share one tile.
-- **Filters.** The sidebar's folder and the Filters panel narrow the grid, and the line under the search bar names any filter that is on.
+- **Filters.** The sidebar's folder and the Filters panel narrow the grid. The line under the search bar names any filter that is on, and the folder while the sidebar is hidden.
 - **The date.** A photo without EXIF data is dated by when the file last changed, so a copied photo may sit in a later month than you expect.
 - **New files.** Orchard rescans every minute. Reloading with **⌘R** (Ctrl+R elsewhere) does it at once.
 

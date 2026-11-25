@@ -4,7 +4,7 @@ This guide covers what you can do in Orchard once it's running. To install it, s
 
 ## Opening a folder
 
-To choose a folder, click the open folder's name in the sidebar, under **Grid** and **Map**. It opens the system folder dialog, or you can pick a recent folder. When Orchard runs in your browser, the folder dialog needs `zenity` or `kdialog` on Linux. Where there's no dialog, as on Windows in the browser, you type or paste the folder's path instead.
+To choose a folder, click the open folder's name at the top left of the window. It opens the system folder dialog, or you can pick a recent folder. When Orchard runs in your browser, the folder dialog needs `zenity` or `kdialog` on Linux. Where there's no dialog, as on Windows in the browser, you type or paste the folder's path instead.
 
 You can also open a folder from the terminal, with `./orchard ~/Pictures`, or `orchard.cmd C:\Users\you\Pictures` on Windows. If Orchard is already open, this switches its window to the folder and brings it to the front.
 
@@ -50,9 +50,9 @@ The column of years on the right is a timeline of the whole folder, where each y
 
 ## The sidebar
 
-The sidebar on the left switches between **Grid** and **Map**, and under the name of the open folder lists its subfolders, each with how many tiles it shows, which counts near-duplicates once, as the grid does. Click a folder to show only its images, including those in the folders inside it, and click it again to close it. Click its arrow to see the folders inside without showing it. **All images**, at the top, shows every folder again. The folder applies to search and the map as well.
+The sidebar on the left lists the open folder's subfolders, each with how many tiles it shows, which counts near-duplicates once, as the grid does. Click a folder to show only its images, including those in the folders inside it, and click it again to close it. Click its arrow to see the folders inside without showing it. **All images**, at the top, shows every folder again. The folder applies to search and the map as well.
 
-The button at the top of the sidebar, or Cmd+B (Ctrl+B on Windows and Linux), collapses it to a rail of icons for the two views and the open folder, and brings it back. Orchard remembers which. In a narrow window, the sidebar opens over the grid instead, and closes once you choose a folder or view.
+The button at the top left of the window, or Cmd+B (Ctrl+B on Windows and Linux), hides the sidebar and brings it back. Orchard remembers which. While it's hidden, the line under the search bar names the folder shown, and clicking the name there shows every folder again. In a narrow window, the sidebar opens over the grid instead, and closes once you choose a folder.
 
 The sidebar is one stop for the Tab key. Once a folder has focus, the up and down arrow keys move between folders, the right arrow opens a folder or moves into it, the left arrow closes it or moves to the folder it's in, and Enter or Space shows it, or opens or closes the folder already shown.
 
@@ -110,7 +110,7 @@ A search shows only real matches, closest first, so the count depends on what th
 
 ## The map
 
-**Map** lays the whole folder out by similarity, so images that look alike sit together. It shows the newest 25,000 images that match your filters, so in a larger folder, filter by date or subfolder to reach the rest. Scroll or pinch to zoom, drag to move, and click an image to open it. When you search, the matches light up and the rest dim.
+**Grid** and **Map**, at the top right of the window, switch between the two views. Map lays the whole folder out by similarity, so images that look alike sit together. It shows the newest 25,000 images that match your filters, so in a larger folder, filter by date or subfolder to reach the rest. Scroll or pinch to zoom, drag to move, and click an image to open it. When you search, the matches light up and the rest dim.
 
 To search with an image from the map, press and hold it until it lifts, then drag it to the top of the window.
 
@@ -169,7 +169,7 @@ Orchard skips:
 
 ## Apple Photos
 
-On a Mac, Orchard can show and search your Photos library, photos and videos alike. Choose **Photos library** on the welcome screen, or in the panel the folder's name opens in the sidebar. The first time, macOS asks whether Orchard may access your photos. To change your answer later, use **System Settings › Privacy & Security › Photos**.
+On a Mac, Orchard can show and search your Photos library, photos and videos alike. Choose **Photos library** on the welcome screen, or in the panel the folder's name opens at the top left of the window. The first time, macOS asks whether Orchard may access your photos. To change your answer later, use **System Settings › Privacy & Security › Photos**.
 
 - Orchard reads each photo through Photos, with your edits, and never changes your library.
 - Videos are shown and searched too, with your edits. Hidden photos and videos are skipped.

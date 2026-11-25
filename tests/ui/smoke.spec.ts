@@ -19,7 +19,8 @@ async function filter(page: Page, label: string, choice: string | RegExp) {
 
 test('opens a folder and browses, filters, maps and searches it', async ({ page }) => {
   const meta = page.locator('.library-meta p');
-  // The count, "Showing 12 images", then any filters from the Filters panel. The folder shown is marked in the sidebar.
+  // The count, "Showing 12 images", then any filters from the Filters panel. The folder shown is marked in the sidebar,
+  // and named here only while the sidebar is hidden.
   const showing = (count: string, scope = '') => `Showing ${count}${scope}`;
   const pictures = page.getByRole('button', { name: /^Open / });
 
@@ -114,7 +115,7 @@ test('opens a folder and browses, filters, maps and searches it', async ({ page 
     await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
   });
 
-  await test.step('the folders sidebar shows one folder, by pointer or keyboard, and collapses', async () => {
+  await test.step('the folders sidebar shows one folder, by pointer or keyboard, and hides', async () => {
     const tree = page.getByRole('tree', { name: 'Folders' });
     const everything = tree.getByRole('treeitem', { name: `All images ${FIXTURE.images}` });
     const trips = tree.getByRole('treeitem', { name: `trips ${FIXTURE.trips}` });
@@ -136,16 +137,18 @@ test('opens a folder and browses, filters, maps and searches it', async ({ page 
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Enter');
     await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
-    // Collapsed to a rail, it keeps the views and stays collapsed after a reload.
-    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    // The header's button hides it, and it stays hidden after a reload. Hidden, it leaves the folder shown to the line
+    // under the search bar, which names it on the button that shows every folder again.
+    await trips.click();
+    await page.getByRole('button', { name: 'Hide sidebar' }).click();
     await expect(tree).toBeHidden();
-    await page.getByRole('button', { name: 'Map', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Grid', exact: true }).click();
+    await expect(meta).toHaveText(showing(plural(FIXTURE.trips, 'image'), ' · trips'));
+    await page.getByRole('button', { name: 'trips. Show all folders' }).click();
+    await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible();
     await expect(tree).toBeHidden();
-    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await page.getByRole('button', { name: 'Show sidebar' }).click();
     await expect(everything).toBeVisible();
     // Cmd or Ctrl and B does the same from the keyboard.
     await page.keyboard.press('ControlOrMeta+B');

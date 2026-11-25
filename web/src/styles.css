@@ -15,11 +15,8 @@
   --header: calc(var(--s4) + var(--search-height) + var(--s2));
   /* The count's row under the header, where the grid and the sidebar begin below. */
   --meta: calc(var(--control) + var(--s4));
-  /* The sidebar fits a folder two levels down with a long name and its count. Collapsed, it is a rail of icon buttons
-     whose icons sit on the page's margin, under the wordmark. Its rows end a step short of its edge, where its list's
-     scrollbar runs. */
-  --sidebar-width: 272px; --rail: calc(var(--page) - var(--inset) + var(--control));
-  --side-row: calc(var(--sidebar-width) - var(--page) + var(--inset) - var(--s2));
+  /* The sidebar fits a folder two levels down with a long name and its count. */
+  --sidebar-width: 272px;
   /* How far an icon sits inside its button. Text and the timeline's years at the right end there too, so the right
      edge lines up down the page. */
   --inset: calc((var(--control) - var(--icon)) / 2);
@@ -60,27 +57,52 @@ svg { width: var(--icon); height: var(--icon); stroke-width: 1.5; flex-shrink: 0
 .secondary:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--muted); background: none; }
 .muted { color: var(--muted); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-/* The header spans the window. Under it, the sidebar has the left column, and the status line and the grid or map the
-   right. App slides the column open or shut, and the grid moves into the space in the same motion. */
-.app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+/* The header spans the window. Under it, the sidebar has the left column while it is open, and the status line and
+   the grid or map the right. App slides the column open or shut, and the grid moves into the space in the same
+   motion. */
+.app { display: grid; grid-template-columns: 0 minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
 .app[data-sidebar] { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
 .library-meta, main { grid-column: 2; }
 main { grid-row: 3; }
-.header { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr minmax(220px, var(--search-width)) 1fr; align-items: center; gap: var(--s6); padding: var(--s4) var(--page) var(--s2); background: var(--bg); position: sticky; top: 0; z-index: 5; }
+.header { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto minmax(220px, var(--search-width)) 1fr; align-items: center; gap: var(--s6); padding: var(--s4) var(--page) var(--s2); background: var(--bg); position: sticky; top: 0; z-index: 5; }
 /* Keyboard focus scrolls a tile clear of the sticky header: the header's padding and search bar, then a step.
    At the foot of the window it keeps a step too.
    It is the tile's margin rather than the page's padding, which would also scroll the page under the search bar on every keystroke. */
 .picture { scroll-margin-top: calc(var(--header) + var(--s2)); scroll-margin-bottom: var(--s4); }
-.wordmark { padding: 0; min-height: var(--s10); display: flex; align-items: center; }
+/* Over the sidebar, at the left: the button that shows or hides it, its icon on the page's margin over the folders'
+   arrows, and the open folder's name, which opens the folder panel. A long name is cut short, sooner in a smaller
+   window, so the search bar keeps its room. */
+.header-start { grid-column: 1; display: flex; align-items: center; gap: var(--s1); }
+.side-toggle { margin-left: calc(var(--inset) * -1); }
+/* The sidebar itself shows that it is open, so its button is marked only while hovered. */
+.side-toggle[aria-expanded='true']:not(:hover, :focus-visible) { background: none; }
+.open-folder { flex-shrink: 1; min-width: 0; max-width: clamp(150px, 18vw, 280px); }
+.open-folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The arrow that says it opens a menu is quieter than the folder it names. */
+.open-folder svg:last-child { color: var(--muted); }
+/* A phone's width keeps the name and lets its icon go. */
+@media (max-width: 480px) { .open-folder svg:first-child { display: none; } }
+/* The wordmark leads the search bar, and the two are centred together. As the window narrows, it gives up its letters
+   first, then Grid and Map their names. With no folder open there is no search bar, and it starts the header. */
+.wordmark { grid-column: 2; padding: 0; min-height: var(--s10); display: flex; align-items: center; }
+.header[data-welcome] .wordmark { grid-column: 1; grid-row: 1; justify-self: start; }
 .lockup { width: auto; height: 26px; }
 .lockup path, .welcome-mark path, .compact-mark path { fill: currentColor; }
 .compact-mark { display: none; width: 30px; height: 30px; }
-@media (max-width: 480px) { .wordmark .lockup { display: none; } .compact-mark { display: block; } }
+@media (max-width: 990px) { .wordmark .lockup { display: none; } .compact-mark { display: block; } }
 .welcome-mark { width: var(--s16); height: var(--s16); margin-bottom: var(--s4); }
 .header-actions { grid-column: -2; display: flex; gap: var(--s1); justify-content: flex-end; }
+/* Grid or map: one switch, a track of the bar's ground with the view shown raised on it in the surface's, as the search
+   bar's own button is. Its corners nest inside the track's. In the smallest window with one row, the two are named by
+   their icons alone, and the header's groups sit a step closer. */
+.view-switch { display: flex; padding: var(--s1); margin-right: var(--s1); background: var(--soft); border-radius: var(--control-radius); }
+.view-switch .text-button { height: var(--control-nested); border-radius: var(--radius); color: var(--muted); }
+.view-switch .text-button:is(:hover, :focus-visible, [aria-pressed='true']) { background: none; color: var(--ink); }
+.view-switch .text-button[aria-pressed='true'] { background: var(--surface); }
+@media (max-width: 910px) { .header { gap: var(--s4); } .view-switch .text-button { width: var(--control-nested); padding: 0; } .view-switch span { display: none; } }
 /* The bar is a pill and its buttons are discs inset by the same amount on every side, so the last one is concentric
    with the bar's rounded end. The leading icon or image fills a slot of the same size, so both ends balance. */
-.search { --search-button: calc(var(--search-height) - var(--search-inset) * 2); height: var(--search-height); display: flex; align-items: center; gap: var(--search-inset); background: var(--soft); border-radius: var(--pill); padding: 0 var(--search-inset); }
+.search { --search-button: calc(var(--search-height) - var(--search-inset) * 2); grid-column: 3; height: var(--search-height); display: flex; align-items: center; gap: var(--search-inset); background: var(--soft); border-radius: var(--pill); padding: 0 var(--search-inset); }
 .search { transition: background var(--motion) var(--ease), outline-color var(--motion) var(--ease); }
 .search[data-drop] { outline: 1px dashed var(--focus); outline-offset: 2px; }
 .carried { position: fixed; z-index: 10; width: var(--s16); height: var(--s16); object-fit: cover; border-radius: var(--radius); box-shadow: var(--shadow); transform: translate(-50%, -50%); pointer-events: none; animation: lift var(--motion) var(--ease); }
@@ -88,7 +110,7 @@ main { grid-row: 3; }
 .search[data-drop='over'] { background: var(--surface); outline: 2px solid var(--focus); }
 .search > svg { color: var(--muted); margin-inline: calc((var(--search-button) - var(--icon)) / 2); }
 .search-reference { width: var(--search-button); height: var(--search-button); border-radius: var(--radius); object-fit: cover; flex-shrink: 0; }
-.search input { width: 100%; min-width: 0; background: none; border: none; outline: none; }
+.search input { width: 100%; min-width: 0; background: none; border: none; outline: none; text-overflow: ellipsis; }
 .search input::placeholder { color: var(--muted); }
 .search .icon-button { width: var(--search-button); height: var(--search-button); border-radius: var(--pill); }
 .search .icon-button:hover, .search .icon-button:focus-visible, .search [aria-haspopup] { background: var(--surface); }
@@ -97,35 +119,23 @@ main { grid-row: 3; }
 .search [aria-haspopup]:hover, .search [aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--line); }
 .search[data-drop='over'] .icon-button { background: var(--soft); }
 .library-meta { grid-row: 2; min-height: var(--meta); display: flex; align-items: center; gap: var(--s4); padding: 0 var(--page) var(--s4); }
-/* The sidebar stays in view under the header while the grid scrolls: the views, the open folder, its folders, which
-   scroll on their own, and the version at its foot. It starts level with the grid, under the count's row, and the
-   button that collapses it heads it. Its rows are menu rows: an icon
-   or arrow on the page's margin, ink names, muted counts that end where the row does, and the soft ground on hover and
-   on what is shown. Collapsed to a rail, only the icons stay; the rest fades as the column slides shut over it, and
-   keeps its width meanwhile, so names never rewrap. It is clipped rather than hidden, since a hidden overflow can still
-   be scrolled, and scrolling the chosen folder into view would shift the rail's icons off the page's margin. */
-.sidebar { grid-column: 1; grid-row: 2 / 4; position: sticky; top: var(--header); align-self: start; height: calc(100dvh - var(--header)); display: flex; flex-direction: column; gap: var(--s1); padding: var(--meta) 0 0 calc(var(--page) - var(--inset)); overflow: clip; }
-.side-group { display: flex; flex-direction: column; gap: var(--s1); }
-.side-item { width: var(--side-row); justify-content: flex-start; padding: 0 var(--inset); gap: var(--s2); transition: background var(--motion) var(--ease), width var(--motion-slow) var(--ease); }
-/* The open folder heads its tree, a step below the views. On the rail the step closes, so the four icons are spaced
-   evenly. */
-.side-folder { margin-top: var(--s4); transition: background var(--motion) var(--ease), width var(--motion-slow) var(--ease), margin var(--motion-slow) var(--ease); }
-.sidebar[data-collapsed] .side-folder { margin-top: 0; }
-.side-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar[data-collapsed] .side-item { width: var(--control); }
-.side-label, .folders, .side-about { transition: opacity var(--motion) var(--ease), border-color var(--motion) var(--ease); }
-.sidebar[data-collapsed] :is(.side-label, .folders, .side-about) { opacity: 0; visibility: hidden; transition: opacity var(--motion) var(--ease), visibility 0s var(--motion); }
-.folders { flex: 1; min-height: 0; width: calc(var(--side-row) + var(--s2)); overflow: hidden auto; scrollbar-gutter: stable; overscroll-behavior: contain; border-top: 1px solid transparent; }
-/* Once the list has scrolled under the folder's name, an edge divides them, as a panel's header gains one. */
+/* The sidebar stays in view under the header while the grid scrolls: the open folder's folders, which scroll on their
+   own, and the version at its foot. It starts level with the grid, under the count's row. Its rows are menu rows: an
+   arrow on the page's margin, ink names, muted counts that end where the row does, and the soft ground on hover and
+   on what is shown. Shut, it fades as the column slides shut over it, and keeps its width meanwhile, so names never
+   rewrap. */
+.sidebar { grid-column: 1; grid-row: 2 / 4; position: sticky; top: var(--header); align-self: start; height: calc(100dvh - var(--header)); display: flex; flex-direction: column; gap: var(--s1); padding: var(--meta) 0 0 calc(var(--page) - var(--inset)); overflow: clip; transition: opacity var(--motion) var(--ease); }
+.sidebar:not([data-open]) { opacity: 0; visibility: hidden; transition: opacity var(--motion) var(--ease), visibility 0s var(--motion); }
+/* The list ends a step short of the sidebar's edge, and its rows a step short of that, where its scrollbar runs. */
+.folders { flex: 1; min-height: 0; width: calc(var(--sidebar-width) - var(--page) + var(--inset)); overflow: hidden auto; scrollbar-gutter: stable; overscroll-behavior: contain; border-top: 1px solid transparent; transition: border-color var(--motion) var(--ease); }
+/* Once the list has scrolled, an edge shows where it runs under, as a panel's header gains one. */
 .folders[data-scrolled] { border-color: var(--line); }
 /* The list's scrollbar shows while the pointer is over the list. */
 .folders::-webkit-scrollbar-thumb { background-color: transparent; }
 .folders:hover::-webkit-scrollbar-thumb { background-color: var(--line); }
 .side-foot { padding: var(--s2) 0 var(--s6); }
-/* The version's text starts on the icons' line. */
+/* The version's text starts on the arrows' line. */
 .about { color: var(--muted); padding: 0 var(--inset); }
-/* The sidebar itself shows that it is open, so its button is marked only while hovered. */
-.side-toggle[aria-expanded='true']:not(:hover, :focus-visible) { background: none; }
 /* Each level indents by an arrow and its gap, so a folder's arrow sits under the name of the folder it is in. An open
    folder's row takes no ground for being open, only for being shown. */
 .folder { height: var(--control); padding: 0 var(--s3) 0 calc(var(--inset) + var(--level) * (var(--icon) + var(--s2))); border-radius: var(--control-radius); display: flex; align-items: center; gap: var(--s2); cursor: pointer; transition: background var(--motion) var(--ease); }
@@ -199,6 +209,8 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .panel-body > :first-child { margin-top: 0; }
 .panel-body > :last-child { margin-bottom: 0; }
 .panel h3 { font-size: inherit; font-weight: 400; margin: 0 0 var(--s1); }
+/* The filters are two short fields, so their panel is narrower than one that lists folders. */
+.filters { width: min(280px, var(--panel-width)); }
 .menu { padding: var(--s2); }
 /* The version's menu is as wide as its longest item. */
 .about-menu { width: max-content; }
@@ -210,7 +222,7 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .menu-rule { border: 0; border-top: 1px solid var(--line); margin: var(--s2) 0; }
 .field { margin: 0 0 var(--s6); padding: 0; border: none; }
 .field legend, .field > label { display: block; color: var(--muted); margin-bottom: var(--s2); padding: 0; }
-.date-inputs { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); }
+.date-inputs { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s3); }
 .date-inputs input, .dropdown { min-width: 0; width: 100%; height: var(--control); border: 1px solid var(--line); border-radius: var(--control-radius); background: transparent; padding: 0 var(--s3); transition: border-color var(--motion) var(--ease); }
 .date-inputs input:is(:hover, :focus-visible), .dropdown:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) { border-color: var(--muted); background: transparent; }
 /* A dropdown reads as a field: its choice, a muted count, and the arrow at the right. Its menu lists each choice the
@@ -340,13 +352,17 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 @media (max-width: 720px) {
  /* The header's two rows: the controls and the search bar, with the gap and padding between them. */
  :root { --page: 16px; --gap: 4px; --panel-width: min(360px, calc(100vw - 32px)); --header: calc(var(--s4) + var(--control) + var(--s3) + var(--search-height) + var(--s2)); }
- .header { grid-template-columns: 1fr auto; gap: var(--s3); padding-top: var(--s4); }
- .search { grid-row: 2; grid-column: 1/-1; }
- /* The header's two rows, the controls and the search bar, the gap and padding between them, then a step. */
- /* In a narrow window the rail stays, and the sidebar opens over the grid from the left edge, under the header, with
-    its button where the rail's was. */
- .app[data-sidebar] { grid-template-columns: var(--rail) minmax(0, 1fr); }
- .sidebar:not([data-collapsed]) { position: fixed; inset: var(--header) auto 0 0; z-index: 6; height: auto; align-self: stretch; background: var(--surface); box-shadow: var(--shadow); animation: drawer-in var(--motion) var(--ease); }
+ /* The open folder's name takes what the controls beside it leave, and the mark leads the search bar on the row below. */
+ .header { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s3); padding-top: var(--s4); }
+ .header-start { grid-column: 1 / 3; min-width: 0; }
+ .open-folder { max-width: none; }
+ .wordmark { grid-row: 2; grid-column: 1; }
+ .search { grid-row: 2; grid-column: 2 / -1; }
+ /* In a narrow window the sidebar opens over the grid from the left edge, under the header, and goes at once when it
+    shuts. */
+ .app[data-sidebar] { grid-template-columns: 0 minmax(0, 1fr); }
+ .sidebar:not([data-open]) { transition: none; }
+ .sidebar[data-open] { position: fixed; inset: var(--header) auto 0 0; z-index: 6; height: auto; align-self: stretch; padding-top: var(--s2); background: var(--surface); box-shadow: var(--shadow); animation: drawer-in var(--motion) var(--ease); }
  .map-controls { bottom: var(--s4); }
  .map-note { bottom: var(--s4); }
  .library-meta { padding-top: 0; padding-bottom: var(--s4); gap: var(--s2); }
