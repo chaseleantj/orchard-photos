@@ -39,10 +39,10 @@ function Popover({ label, anchor, align = 'end', focus, className, onClose, onKe
   return <dialog ref={ref} tabIndex={-1} className={className} aria-label={label} onKeyDown={onKeyDown} onCancel={e => { e.stopPropagation(); onClose(); }} onClick={e => { if (e.target !== e.currentTarget) return; const r = ref.current!.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onClose(); }}>{children}</dialog>;
 }
 
-function Panel({ title, anchor, onClose, children }: { title: string; anchor: HTMLElement | null; onClose: () => void; children: React.ReactNode }) {
+function Panel({ title, anchor, align, onClose, children }: { title: string; anchor: HTMLElement | null; align?: 'start' | 'end'; onClose: () => void; children: React.ReactNode }) {
   // The header gains an edge once the body has scrolled under it.
   const [scrolled, setScrolled] = useState(false);
-  return <Popover label={title} anchor={anchor} className="panel" onClose={onClose}>
+  return <Popover label={title} anchor={anchor} align={align} className="panel" onClose={onClose}>
     <header className={scrolled ? 'scrolled' : undefined}><h2>{title}</h2><button className="icon-button" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}><X /></button></header>
     <div className="panel-body" onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>{children}</div>
   </Popover>;
@@ -199,7 +199,7 @@ export function FolderChooser({ status, offerSetup, onOpened, onSetUp }: { statu
 }
 
 export function FolderPanel({ status, anchor, onOpened, onClose }: { status: Status; anchor: HTMLElement | null; onOpened: (status: Status) => void; onClose: () => void }) {
-  return <Panel title="Folder" anchor={anchor} onClose={onClose}>
+  return <Panel title="Folder" anchor={anchor} align="start" onClose={onClose}>
     {status.folder && <p>Showing <span className="path">{status.folder.label}</span>.</p>}
     <FolderChooser status={status} onOpened={next => { onOpened(next); if (next.folder?.id !== status.folder?.id) onClose(); }} />
   </Panel>;

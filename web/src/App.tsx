@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { Search, SlidersHorizontal, Moon, Sun, ChevronDown, X, Image as ImageIcon } from 'lucide-react';
+import { ChartScatter, ChevronDown, Image as ImageIcon, LayoutGrid, Moon, PanelLeft, Search, SlidersHorizontal, Sun, X } from 'lucide-react';
 import Gallery from './Gallery';
 import type { GalleryHandle } from './Gallery';
 import Timeline from './Timeline';
@@ -12,7 +12,7 @@ import { Progress, useEstimate } from './Progress';
 import { Activity, searchWork } from './Activity';
 import { Lockup, Mark } from './Logo';
 import { FilterPanel, FolderChooser, FolderPanel, SearchMenu } from './Panels';
-import { APP_NAME, IMAGE_DRAG, countNoun, defaults, draggedImage, filterParams, imageUrl, isFiltered, plural, post, preparing, rangeLabel, readPreferences, request, savePreferences, searchCondition, SET_UP, slowMotion, typeLabel } from './types';
+import { APP_NAME, IMAGE_DRAG, countNoun, defaults, draggedImage, fileName, filterParams, imageUrl, isFiltered, plural, post, preparing, rangeLabel, readPreferences, request, savePreferences, searchCondition, SET_UP, slowMotion, typeLabel } from './types';
 import type { Filters, Picture, Results, SearchMode, Status, Timeline as TimelineData, View } from './types';
 const initial = readPreferences();
 // Reloading the page, with Cmd or Ctrl and R, also rescans the folder at once, trying again what could not be read.
@@ -53,7 +53,7 @@ export default function App() {
   const [theme, setTheme] = useState(initial.theme);
   const [view, setView] = useState<View>(initial.view);
   // The sidebar stays as it was left in a wide window. In a narrow one it opens over the grid only when asked, and closes
-  // again once a folder or view is chosen.
+  // again once a folder is chosen.
   const [sidebar, setSidebar] = useState(initial.sidebar);
   const [drawer, setDrawer] = useState(false);
   const narrow = useSyncExternalStore(watchNarrow, () => NARROW.matches);
@@ -281,8 +281,9 @@ export default function App() {
   const columns = useRef<Animation | null>(null);
   // In a wide window the sidebar's column slides open or shut, and the grid lays out once for where it is heading,
   // with each tile moving there in step. Opened over the grid, the sidebar takes focus, and gives it back when Escape
-  // closes it.
+  // closes it. Shut with the keyboard from inside, it leaves focus on its button rather than nowhere.
   const toggleSidebar = () => {
+    if (expanded && document.activeElement?.closest('#sidebar')) sidebarButton.current?.focus();
     if (narrow) {
       flushSync(() => setDrawer(!drawer));
       if (!drawer) document.querySelector<HTMLElement>('#sidebar [role="treeitem"][tabindex="0"]')?.focus();
@@ -313,11 +314,11 @@ export default function App() {
   });
   const closeDrawer = () => { if (narrow && drawer) { flushSync(() => setDrawer(false)); sidebarButton.current?.focus(); } };
   const chooseFolder = (path: string) => { closeDrawer(); setFilters(f => ({ ...f, folder: path })); };
-  const chooseView = (next: View) => { closeDrawer(); setView(next); };
   useEffect(() => {
     if (!narrow || !drawer) return;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setDrawer(false); sidebarButton.current?.focus(); } };
-    const point = (e: PointerEvent) => { if (!(e.target as Element).closest('#sidebar, dialog')) setDrawer(false); };
+    // Its own button closes it on the click that follows.
+    const point = (e: PointerEvent) => { if (!(e.target as Element).closest('#sidebar, dialog') && !sidebarButton.current?.contains(e.target as Node)) setDrawer(false); };
     addEventListener('keydown', key); addEventListener('pointerdown', point);
     return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', point); };
   }, [narrow, drawer]);
@@ -388,26 +389,31 @@ export default function App() {
   // status line beside it already does.
   const partial = queryMode === 'visual' || similar || upload ? search && search.state !== 'indexing' && search.indexed < search.total && `${search.indexed.toLocaleString()} of ${search.total.toLocaleString()} prepared` : '';
   const showing = loading || loadingMatches ? 'Finding images' : error && !items.length ? 'No results' : countLabel(asked, mapped, total, items.length, countNoun(library));
-  // Each filter the Filters panel has on is named after the count it narrows, on the button that takes it off again.
-  const applied = ([[filters.type && typeLabel(filters.type), 'Show all types', { type: defaults.type }], [rangeLabel(filters), 'Show all dates', { range: defaults.range, from: defaults.from, to: defaults.to }]] as [string, string, Partial<Filters>][]).filter(([label]) => label);
-  const unfilter = (off: Partial<Filters>) => { setFilters(f => ({ ...f, ...off })); anchors.filters.current?.focus(); };
+  // Each filter that is on is named after the count it narrows, on the button that takes it off again: the Filters
+  // panel's, and the folder while the sidebar that marks it is shut.
+  const applied = ([[expanded ? '' : fileName(filters.folder), 'Show all folders', { folder: defaults.folder }], [filters.type && typeLabel(filters.type), 'Show all types', { type: defaults.type }], [rangeLabel(filters), 'Show all dates', { range: defaults.range, from: defaults.from, to: defaults.to }]] as [string, string, Partial<Filters>][]).filter(([label]) => label);
+  const unfilter = (off: Partial<Filters>) => { setFilters(f => ({ ...f, ...off })); ('folder' in off ? sidebarButton : anchors.filters).current?.focus(); };
   const gathering = scanBusy && !library?.counts.images;
   // Progress is estimated here, where the status always arrives, so the grid's and the map's bars agree, and the map has
   // them the moment it opens.
   const scanProgress = useEstimate(scanBusy && scan?.changed ? `scan:${root}` : '', scan?.done ?? 0, scan?.changed ?? 0);
   const searchProgress = useEstimate(search?.state === 'downloading' ? 'download' : search?.state === 'indexing' ? `index:${root}` : '', search?.state === 'downloading' ? search.received ?? 0 : search?.indexed ?? 0, search?.state === 'downloading' ? search.size ?? 0 : search?.total ?? 0);
   return <div ref={appRef} className={mapped && ready ? 'app map-view' : 'app'} data-sidebar={(ready && expanded) || undefined} onDragEnter={e => { if (ready && droppable(e)) { e.preventDefault(); dragDepth.current++; setDragging(true); } }} onDragOver={e => { if (!ready || !droppable(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOverSearch(nearSearch(e.clientY)); }} onDragLeave={() => { dragDepth.current--; if (dragDepth.current <= 0) { setDragging(false); setOverSearch(false); } }} onDrop={e => { if (!ready) return; e.preventDefault(); dragDepth.current = 0; setDragging(false); setOverSearch(false); if (!nearSearch(e.clientY)) return; const id = draggedImage(e.dataTransfer); const file = e.dataTransfer.files[0]; if (IMAGE_ID.test(id)) findSimilar(id); else if (file) searchWithImage(file); }}>
-    <header ref={headerRef} className="header">
+    <header ref={headerRef} className="header" data-welcome={(status && !folder) || undefined}>
+      {ready && <div className="header-start">
+        {library && <button ref={sidebarButton} className="icon-button side-toggle" aria-label={expanded ? 'Hide sidebar' : 'Show sidebar'} title={expanded ? 'Hide sidebar' : 'Show sidebar'} aria-keyshortcuts="Meta+B Control+B" aria-controls="sidebar" aria-expanded={expanded} onClick={toggleSidebar}><PanelLeft /></button>}
+        <button ref={anchors.folder} className="text-button open-folder" title={`${folder.path}. Choose another folder`} aria-haspopup="dialog" aria-expanded={panel === 'folder'} onClick={() => setPanel('folder')}><span>{folder.name}</span><ChevronDown /></button>
+      </div>}
       <button className="wordmark" onClick={reset} aria-label={`${APP_NAME}, show every image`}><Lockup /><Mark className="compact-mark" /></button>
       {ready && <form ref={anchors.search} className="search" data-drop={overSearch ? 'over' : dragging ? 'ready' : undefined} role="search" onSubmit={e => { e.preventDefault(); setSimilar(''); setUpload(null); setAskedMode(effectiveMode); setSubmitted(query.trim()); }}>
         {reference && !referenceFailed ? <img className="search-reference" src={reference} alt="Image you are matching" onError={() => setReferenceFailed(true)} /> : reference ? <ImageIcon aria-label="Image you are matching" /> : <Search />}<label className="sr-only" htmlFor="search">Search images</label><input ref={searchRef} id="search" aria-keyshortcuts="/ Meta+K Control+K" value={query} placeholder={dragging ? 'Drop an image to find similar' : similar || upload ? 'Similar images' : effectiveMode === 'visual' ? 'Describe an image, or drop one' : 'Search file names'} onChange={e => setQuery(e.target.value)} />
         {(query || searching) && <button className="icon-button" type="button" aria-label="Clear search" onClick={clearSearch}><X /></button>}
         <button className="icon-button" type="button" aria-label="Search options" title="Search options" aria-haspopup="dialog" aria-expanded={panel === 'search'} onClick={() => setPanel('search')}><ChevronDown /></button>
       </form>}
-      <div className="header-actions">{ready && <button ref={anchors.filters} className={filterPanelOn ? 'icon-button filter-on' : 'icon-button'} aria-label={filterPanelOn ? 'Filters, on' : 'Filters'} title={filterPanelOn ? 'Filters are on' : 'Filters'} aria-expanded={panel === 'filters'} onClick={() => setPanel('filters')}><SlidersHorizontal /></button>}<button className="icon-button" aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Dark mode' : 'Light mode'} onClick={switchTheme}>{theme === 'light' ? <Sun /> : <Moon />}</button></div>
+      <div className="header-actions">{ready && <div className="view-switch" role="group" aria-label="View"><button className="text-button" aria-pressed={!mapped} aria-label="Grid" title="Grid" onClick={() => setView('grid')}><LayoutGrid /><span>Grid</span></button><button className="text-button" aria-pressed={mapped} aria-label="Map" title="Map by appearance" onClick={() => setView('map')}><ChartScatter /><span>Map</span></button></div>}{ready && <button ref={anchors.filters} className={filterPanelOn ? 'icon-button filter-on' : 'icon-button'} aria-label={filterPanelOn ? 'Filters, on' : 'Filters'} title={filterPanelOn ? 'Filters are on' : 'Filters'} aria-expanded={panel === 'filters'} onClick={() => setPanel('filters')}><SlidersHorizontal /></button>}<button className="icon-button" aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Dark mode' : 'Light mode'} onClick={switchTheme}>{theme === 'light' ? <Sun /> : <Moon />}</button></div>
     </header>
     {ready && <div className="library-meta">{library && condition && <Activity library={library} condition={condition} size={status!.model.size} below={{ scan: !!gathering, search: condition === 'failed' ? mapped || gridOffersSetUp : mapped && mapWaiting, setUp: mapped || gridOffersSetUp }} onSetUp={setUpSearch} />}<p className="showing"><span aria-live="polite">{showing}</span>{applied.map(([label, clear, off]) => <span key={clear} className="filter"><span aria-hidden="true">{' · '}</span><button className="text-button filter-token" title={clear} aria-label={`${label}. ${clear}`} onClick={() => unfilter(off)}><span>{label}</span><X /></button></span>)}{searching && !loading && partial && <span>{' · '}{partial}</span>}</p></div>}
-    {ready && library && <Sidebar view={view} folder={filters.folder} root={root} revision={library.revision} noun={countNoun(library)} library={library} version={status!.version} opened={folder!} choosing={panel === 'folder'} chooser={anchors.folder} expanded={expanded} toggle={sidebarButton} onView={chooseView} onFolder={chooseFolder} onChooser={() => setPanel('folder')} onToggle={toggleSidebar} />}
+    {ready && library && <Sidebar folder={filters.folder} root={root} revision={library.revision} noun={countNoun(library)} library={library} version={status!.version} open={expanded} onFolder={chooseFolder} />}
     <main aria-busy={loading} data-timeline={timelineShown || undefined}>
       {offline && <div className="notice error" role="alert"><span>{APP_NAME} is not responding. If you quit it or closed its Terminal window, start it again.</span><button className="text-button secondary" onClick={refreshStatus}>Retry</button></div>}
       {status && !folder ? <div className="empty welcome"><Mark className="welcome-mark" /><h1>Choose a folder of images</h1><p>{APP_NAME} shows every image inside it, including subfolders, and keeps its own cache. Your files are never changed.</p>{status.platform === 'darwin' && !status.photos && <p>Apple Photos libraries are skipped. Export photos to a folder to include them.</p>}<FolderChooser status={status} offerSetup={!status.model.present} onOpened={applyStatus} onSetUp={setUpSearch} /></div>
