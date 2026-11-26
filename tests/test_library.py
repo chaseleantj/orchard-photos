@@ -200,6 +200,19 @@ class LibraryTests(unittest.TestCase):
         for folder in facets['folders']:
             self.assertEqual(self.library.pictures({'folder': folder['path']})['total'], folder['count'])
 
+    def test_the_first_page_counts_each_folders_matches_as_the_grid_shows_them(self):
+        beach = self.image(1, 'trip/beach.jpg')
+        self.image(2, 'trip/day2/beach-again.jpg')
+        self.image(3, 'trip/city.jpg')
+        self.image(4, 'home/beach.png', mime='image/png')
+        self.assertEqual(self.library.pictures({'q': 'beach', 'folder': 'trip'})['folders'], {'': 3, 'trip': 2, 'trip/day2': 1, 'home': 1})
+        self.assertEqual(self.library.pictures({'q': 'beach', 'type': 'photo'})['folders'], {'': 3, 'trip': 2, 'trip/day2': 1, 'home': 1})
+        self.assertNotIn('folders', self.library.pictures({'q': 'beach', 'offset': '1'}))
+        for path, count in self.library.pictures({'q': 'beach'})['folders'].items():
+            self.assertEqual(self.library.pictures({'q': 'beach', 'folder': path})['total'], count)
+        self.library.semantic = SimpleNamespace(status=lambda: {'indexed': 4}, search=lambda **kwargs: [(beach, 1)])
+        self.assertEqual(self.library.pictures({'q': 'sand', 'mode': 'visual'})['folders'], {'': 1, 'trip': 1})
+
     def test_facets_list_types_in_the_filters_order_and_only_those_present(self):
         self.image(1, 'a.mov', mime='video/quicktime')
         self.image(2, 'b.mp4', mime='video/mp4')

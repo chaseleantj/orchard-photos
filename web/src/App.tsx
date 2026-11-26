@@ -79,6 +79,9 @@ export default function App() {
   // with the search, since a cleared search still shows its matches, in their own order, until the dated list arrives.
   const [dated, setDated] = useState(true);
   const [total, setTotal] = useState(0);
+  // How many tiles the grid shows in each folder for the search and filters, from its first page, and the folder they
+  // were counted in.
+  const [counts, setCounts] = useState<{ root: string; folders: Record<string, number> } | null>(null);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -193,7 +196,7 @@ export default function App() {
     const controller = new AbortController();
     const id = ++requestId.current;
     paging.current = false; setLoading(true); setLoadingMore(false); setError(''); setSelected(null);
-    fetchResults(0, controller.signal).then(data => { if (id !== requestId.current) return; listed.current = id; setItems(data.items); setDated(data.dated); setTotal(data.total); setMore(data.hasMore); }).catch(e => { if (e.name !== 'AbortError' && id === requestId.current) { setError(e.message); setItems([]); } }).finally(() => { if (id === requestId.current) setLoading(false); });
+    fetchResults(0, controller.signal).then(data => { if (id !== requestId.current) return; listed.current = id; setItems(data.items); setDated(data.dated); setTotal(data.total); setMore(data.hasMore); if (data.folders) setCounts({ root, folders: data.folders }); }).catch(e => { if (e.name !== 'AbortError' && id === requestId.current) { setError(e.message); setItems([]); } }).finally(() => { if (id === requestId.current) setLoading(false); });
     return () => controller.abort();
   }, [fetchResults, revision, ready, root]);
   const loadMore = async () => {
@@ -212,15 +215,16 @@ export default function App() {
     return () => observer.disconnect();
   }, [more, loading, error, mapped, items.length]);
   // A finished scan refreshes what is loaded in place: no loading state, no jump, viewer untouched.
-  const liveRef = useRef({ fetchResults, count: 0 });
-  liveRef.current = { fetchResults, count: items.length };
+  const liveRef = useRef({ fetchResults, count: 0, root });
+  liveRef.current = { fetchResults, count: items.length, root };
   useEffect(() => {
     if (!live) return;
-    const controller = new AbortController(); const id = requestId.current; const { fetchResults: fetchFresh, count } = liveRef.current;
+    const controller = new AbortController(); const id = requestId.current; const { fetchResults: fetchFresh, count, root: counted } = liveRef.current;
     fetchFresh(0, controller.signal, Math.min(200, Math.max(PAGE_SIZE, count))).then(data => {
       if (id !== requestId.current) return;
       setItems(old => { const fresh = new Set(data.items.map(item => item.id)); const merged = [...data.items, ...old.slice(data.items.length).filter(item => !fresh.has(item.id))]; setMore(data.total > merged.length); return merged; });
       setTotal(data.total);
+      if (data.folders) setCounts({ root: counted, folders: data.folders });
     }).catch(() => { /* The next scan retries; the loaded grid stays as it was. */ });
     return () => controller.abort();
   }, [live]);
@@ -414,7 +418,7 @@ export default function App() {
       <div className="header-actions">{ready && <div className="view-switch" role="group" aria-label="View"><button className="text-button" aria-pressed={!mapped} aria-label="Grid" title="Grid" onClick={() => setView('grid')}><LayoutGrid /><span>Grid</span></button><button className="text-button" aria-pressed={mapped} aria-label="Map" title="Map by appearance" onClick={() => setView('map')}><ChartScatter /><span>Map</span></button></div>}{ready && <button ref={anchors.filters} className={filterPanelOn ? 'icon-button filter-on' : 'icon-button'} aria-label={filterPanelOn ? 'Filters, on' : 'Filters'} title={filterPanelOn ? 'Filters are on' : 'Filters'} aria-expanded={panel === 'filters'} onClick={() => setPanel('filters')}><SlidersHorizontal /></button>}<button className="icon-button" aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'} title={theme === 'light' ? 'Dark mode' : 'Light mode'} onClick={switchTheme}>{theme === 'light' ? <Sun /> : <Moon />}</button></div>
     </header>
     {ready && <div className="library-meta">{library && condition && <Activity library={library} condition={condition} size={status!.model.size} below={{ scan: !!gathering, search: condition === 'failed' ? mapped || gridOffersSetUp : mapped && mapWaiting, setUp: mapped || gridOffersSetUp }} onSetUp={setUpSearch} />}<p className="showing"><span aria-live="polite">{showing}</span>{applied.map(([label, clear, off]) => <span key={clear} className="filter"><span aria-hidden="true">{' · '}</span><button className="text-button filter-token" title={clear} aria-label={`${label}. ${clear}`} onClick={() => unfilter(off)}><span>{label}</span><X /></button></span>)}{searching && !loading && partial && <span>{' · '}{partial}</span>}</p></div>}
-    {ready && library && <Sidebar folder={filters.folder} root={root} revision={library.revision} noun={countNoun(library)} library={library} version={status!.version} open={expanded} onFolder={chooseFolder} />}
+    {ready && library && <Sidebar folder={filters.folder} root={root} revision={library.revision} counts={counts?.root === root ? counts.folders : null} noun={countNoun(library)} library={library} version={status!.version} open={expanded} onFolder={chooseFolder} />}
     <main aria-busy={loading} data-timeline={timelineShown || undefined}>
       {offline && <div className="notice error" role="alert"><span>{APP_NAME} is not responding. If you quit it or closed its Terminal window, start it again.</span><button className="text-button secondary" onClick={refreshStatus}>Retry</button></div>}
       {status && !folder ? <div className="empty welcome"><Mark className="welcome-mark" /><h1>Choose a folder of images</h1><p>{APP_NAME} shows every image inside it, including subfolders, and keeps its own cache. Your files are never changed.</p>{status.platform === 'darwin' && !status.photos && <p>Apple Photos libraries are skipped. Export photos to a folder to include them.</p>}<FolderChooser status={status} offerSetup={!status.model.present} onOpened={applyStatus} onSetUp={setUpSearch} /></div>

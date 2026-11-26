@@ -146,6 +146,8 @@ main { grid-row: 3; }
 .folder[aria-expanded='true'] .folder-toggle svg { transform: rotate(90deg); }
 .folder-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A folder with nothing the search and filters show stays in the tree, faded. */
+.folder[data-empty] .folder-name { color: var(--muted); }
 .folders-note { margin: var(--s2) 0 0; padding-left: calc(var(--inset) + var(--icon) + var(--s2)); }
 /* The count, and any filters the Filters panel has on, at the right of the row. Text ends where the header's last icon
    does, and so does the last filter's cross. */

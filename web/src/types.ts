@@ -47,7 +47,9 @@ export interface Updates { enabled: boolean; update: { version: string; url: str
 export interface Facets { folders: { path: string; count: number }[]; types: { type: string; count: number }[] }
 /** How many tiles of the date-ordered grid fall in each month (`YYYY-MM`), newest first. */
 export interface Timeline { months: { month: string; count: number }[]; total: number }
-export interface Results { items: Picture[]; total: number; offset: number; hasMore: boolean }
+/** A page of the grid. The first page also has, as `folders`, how many of its tiles each folder holds, counting its
+ *  subfolders, keyed by path; a folder with none is left out. */
+export interface Results { items: Picture[]; total: number; offset: number; hasMore: boolean; folders?: Record<string, number> }
 
 export const defaults: Filters = { folder: '', type: '', range: 'all', from: '', to: '' };
 export const RANGES: { range: Range; label: string; days?: number }[] = [{ range: 'today', label: 'Today', days: 1 }, { range: '7d', label: 'Past 7 days', days: 7 }, { range: '28d', label: 'Past 28 days', days: 28 }, { range: 'year', label: 'Past year', days: 365 }, { range: 'all', label: 'All' }, { range: 'custom', label: 'Custom range' }];
