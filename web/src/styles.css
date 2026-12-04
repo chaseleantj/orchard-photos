@@ -211,8 +211,8 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .panel-body > :first-child { margin-top: 0; }
 .panel-body > :last-child { margin-bottom: 0; }
 .panel h3 { font-size: inherit; font-weight: 400; margin: 0 0 var(--s1); }
-/* The filters are two short fields, so their panel is narrower than one that lists folders. */
-.filters { width: min(280px, var(--panel-width)); }
+/* The filters are two short fields and a calendar, so their panel is narrower than one that lists folders. */
+.filters { width: min(320px, var(--panel-width)); }
 .menu { padding: var(--s2); }
 /* The version's menu is as wide as its longest item. */
 .about-menu { width: max-content; }
@@ -224,9 +224,8 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .menu-rule { border: 0; border-top: 1px solid var(--line); margin: var(--s2) 0; }
 .field { margin: 0 0 var(--s6); padding: 0; border: none; }
 .field legend, .field > label { display: block; color: var(--muted); margin-bottom: var(--s2); padding: 0; }
-.date-inputs { display: flex; flex-direction: column; gap: var(--s3); margin-top: var(--s3); }
-.date-inputs input, .dropdown { min-width: 0; width: 100%; height: var(--control); border: 1px solid var(--line); border-radius: var(--control-radius); background: transparent; padding: 0 var(--s3); transition: border-color var(--motion) var(--ease); }
-.date-inputs input:is(:hover, :focus-visible), .dropdown:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) { border-color: var(--muted); background: transparent; }
+.dropdown { min-width: 0; width: 100%; height: var(--control); border: 1px solid var(--line); border-radius: var(--control-radius); background: transparent; padding: 0 var(--s3); transition: border-color var(--motion) var(--ease); }
+.dropdown:is(:hover, :focus-visible, [aria-expanded='true']):not(:disabled) { border-color: var(--muted); background: transparent; }
 /* A dropdown reads as a field: its choice, a muted count, and the arrow at the right. Its menu lists each choice the
    same way, with a tick on the one chosen. */
 .dropdown { display: flex; align-items: center; gap: var(--s2); text-align: left; }
@@ -234,9 +233,29 @@ main[data-timeline] .gallery { margin-right: calc(var(--page) + var(--inset) + v
 .dropdown > svg { margin-left: auto; color: var(--muted); }
 .dropdown-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dropdown > .dropdown-value { flex: 0 1 auto; }
-.dropdown-menu { overflow-y: auto; }
-.date-inputs label { min-width: 0; flex: 1; }
-.date-inputs label span { display: block; color: var(--muted); margin-bottom: var(--s2); }
+/* A dropdown's menu is as wide as its field, or wider where a narrow field, like the calendar's month, can't fit its
+   choices. They stack in a flex column, since WebKit sizes a block of full-width buttons to the window instead. */
+.dropdown-menu { width: auto; overflow-y: auto; }
+.dropdown-menu > [role='group'] { display: flex; flex-direction: column; }
+/* A custom range's calendar: the month and year between arrows, then six weeks of days. The chosen days form one band,
+   solid at its ends, and today is underlined. */
+.calendar { margin-top: var(--s3); }
+.calendar-head { display: flex; gap: var(--s1); margin-bottom: var(--s2); }
+.calendar-head .icon-button { width: var(--control-nested); }
+.calendar-head .dropdown { padding: 0 var(--s2); }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.weekday { text-align: center; color: var(--muted); padding-bottom: var(--s1); }
+.day { height: var(--control-nested); padding: 0; border-radius: var(--radius); font-variant-numeric: tabular-nums; }
+.day[data-outside] { color: var(--muted); }
+.day[data-today] { text-decoration: underline; text-underline-offset: 3px; }
+.calendar .day[aria-pressed='true'] { border-radius: 0; background: var(--soft); }
+.calendar .day[data-edge] { background: var(--ink); color: var(--bg); }
+/* Inside the band, where --soft is already taken, the day under the pointer or focus darkens a step. */
+.calendar .day[aria-pressed='true']:is(:hover, :focus-visible) { background: var(--line); }
+.calendar .day[data-edge]:is(:hover, :focus-visible) { background: var(--muted); }
+.calendar .day[data-edge~='start'] { border-top-left-radius: var(--radius); border-bottom-left-radius: var(--radius); }
+.calendar .day[data-edge~='end'] { border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.calendar-note { margin: var(--s3) 0 0; }
 .panel p, .panel li { color: var(--muted); }
 .panel p { margin: var(--s3) 0; }
 .error-copy, .panel .error-copy { color: var(--danger); }

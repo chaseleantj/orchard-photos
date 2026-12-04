@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Copy, FolderOpen, Image as ImageIcon, Images, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, FolderOpen, Image as ImageIcon, Images, X } from 'lucide-react';
 import type { Facets, Filters, LibraryStatus, Model, Range, SearchCondition, SearchMode, Status, Updates } from './types';
-import { APP_NAME, RANGES, SET_UP, megabytes, post, request, typeLabel } from './types';
+import { APP_NAME, RANGES, SET_UP, defaults, localDay, megabytes, monthLabel, monthStart, post, rangeLabel, request, typeLabel } from './types';
 import { waitingOn } from './Activity';
 
 // Room kept between a popover and the control above it, and between a popover and the window edge.
@@ -11,7 +11,7 @@ const EDGE = 16;
 const COPIED_FOR = 4000;
 
 /** A popover opened from `anchor`: under it, or over it where there is more room above. It lines up with the anchor's
- *  right edge (`end`), its left edge (`start`), or both (`stretch`, taking its width). `focus` is the element inside
+ *  right edge (`end`), its left edge (`start`), or both (`stretch`, at least its width). `focus` is the element inside
  *  that takes focus as it opens; otherwise the popover takes it itself, so no control inside is marked until the
  *  keyboard moves there. */
 function Popover({ label, anchor, align = 'end', focus, className, onClose, onKeyDown, children }: { label: string; anchor: HTMLElement | null; align?: 'start' | 'end' | 'stretch'; focus?: (popover: HTMLDialogElement) => HTMLElement | null; className: string; onClose: () => void; onKeyDown?: (e: React.KeyboardEvent<HTMLDialogElement>) => void; children: React.ReactNode }) {
@@ -23,7 +23,7 @@ function Popover({ label, anchor, align = 'end', focus, className, onClose, onKe
     const place = () => {
       if (!anchor?.isConnected) return;
       const r = anchor.getBoundingClientRect();
-      if (align === 'stretch') node.style.width = `${r.width}px`;
+      if (align === 'stretch') node.style.minWidth = `${r.width}px`;
       const width = node.offsetWidth;
       const left = Math.max(EDGE, Math.min(innerWidth - width - EDGE, align === 'end' ? r.right - width : r.left));
       const below = innerHeight - r.bottom - OFFSET - EDGE, above = r.top - OFFSET - EDGE;
@@ -80,24 +80,86 @@ function Dropdown({ label, value, choices, placeholder, onChange }: { label: str
   </>;
 }
 
-/** The file type and date filters, which take effect as they are chosen. A custom range takes effect once its dates
- *  are in order. */
+// The first day of the week in the viewer's locale, 0 for Sunday, which is also the fallback where the browser can't say.
+const WEEK_START = (() => {
+  const locale = new Intl.Locale(navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
+  return ((locale.getWeekInfo?.() ?? locale.weekInfo)?.firstDay ?? 7) % 7;
+})();
+const dayOf = (day: string) => new Date(`${day}T00:00`);
+const addDays = (day: string, days: number) => { const date = dayOf(day); date.setDate(date.getDate() + days); return localDay(date); };
+
+/** A month of days for a custom range. The first click chooses a day, which filters to that day alone, and the next
+ *  chooses the other end, either side of it, with the range following the pointer until then. Days of the months
+ *  either side fill its six weeks and can be chosen too, so a range can cross into the next month. The arrow keys move
+ *  between days, and the month and year menus jump across the years the folder covers. The chosen dates show under
+ *  it, since the band may run into a month not shown and the panel covers the header's label. */
+function Calendar({ from, to, years, onChange }: { from: string; to: string; years: [number, number] | null; onChange: (from: string, to: string) => void }) {
+  const today = localDay(new Date());
+  const [month, setMonth] = useState((from || to || today).slice(0, 7));
+  const [picking, setPicking] = useState(false);
+  const [hover, setHover] = useState('');
+  const [cursor, setCursor] = useState(from || to || today);
+  const grid = useRef<HTMLDivElement>(null);
+  const keyed = useRef(false);
+  // Only a day reached by the keyboard takes focus.
+  useEffect(() => { if (keyed.current) grid.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus(); keyed.current = false; }, [cursor, month]);
+  const first = monthStart(month);
+  const days = Array.from({ length: 42 }, (_, i) => addDays(localDay(first), i - (first.getDay() - WEEK_START + 7) % 7));
+  const end = picking && hover ? hover : to;
+  const [low, high] = from && end && end < from ? [end, from] : [from, end || from];
+  const pick = (day: string) => {
+    setCursor(day);
+    setPicking(!picking);
+    if (picking) onChange(day < from ? day : from, day < from ? from : day); else onChange(day, day);
+  };
+  const turn = (months: number) => { const date = new Date(first); date.setMonth(date.getMonth() + months); setMonth(localDay(date).slice(0, 7)); };
+  const move = (e: React.KeyboardEvent) => {
+    const by = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 } as Record<string, number>)[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const day = addDays(cursor, by);
+    keyed.current = true;
+    setCursor(day);
+    setMonth(day.slice(0, 7));
+  };
+  const shown = Number(month.slice(0, 4)), now = Number(today.slice(0, 4));
+  const [oldest, newest] = [Math.min(shown, years?.[0] ?? now), Math.max(shown, now, years?.[1] ?? now)];
+  const yearChoices = Array.from({ length: newest - oldest + 1 }, (_, i) => String(newest - i)).map(year => ({ value: year, label: year }));
+  const monthChoices = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1).padStart(2, '0'), label: new Date(2000, i, 1).toLocaleString(undefined, { month: 'short' }) }));
+  const focusable = cursor.startsWith(month) ? cursor : `${month}-01`;
+  return <div className="calendar">
+    <div className="calendar-head">
+      <button type="button" className="icon-button" aria-label="Previous month" onClick={() => turn(-1)}><ChevronLeft /></button>
+      <Dropdown label="Month" value={month.slice(5)} choices={monthChoices} onChange={m => setMonth(`${month.slice(0, 4)}-${m}`)} />
+      <Dropdown label="Year" value={month.slice(0, 4)} choices={yearChoices} onChange={y => setMonth(`${y}-${month.slice(5)}`)} />
+      <button type="button" className="icon-button" aria-label="Next month" onClick={() => turn(1)}><ChevronRight /></button>
+    </div>
+    <div ref={grid} className="calendar-grid" role="group" aria-label={monthLabel(first)} onKeyDown={move} onPointerLeave={() => setHover('')}>
+      {days.slice(0, 7).map(day => <span key={day} className="weekday" aria-hidden="true">{dayOf(day).toLocaleDateString(undefined, { weekday: 'short' })}</span>)}
+      {days.map(day => {
+        const edge = [day === low && 'start', day === high && 'end'].filter(Boolean).join(' ');
+        return <button key={day} type="button" className="text-button day" data-day={day} tabIndex={day === focusable ? 0 : -1}
+          aria-label={dayOf(day).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} aria-pressed={!!low && day >= low && day <= high}
+          data-edge={edge || undefined} data-outside={!day.startsWith(month) || undefined} data-today={day === today || undefined}
+          onPointerEnter={() => setHover(day)} onFocus={() => { setHover(day); setCursor(day); }} onClick={() => pick(day)}>{Number(day.slice(8))}</button>;
+      })}
+    </div>
+    {/* The line is kept while empty so the panel doesn't grow on the first click. */}
+    <p className="calendar-note" aria-live="polite">{from ? rangeLabel({ ...defaults, range: 'custom', from, to }) : '\u00A0'}</p>
+  </div>;
+}
+
+/** The file type and date filters, which take effect as they are chosen. */
 export function FilterPanel({ filters, anchor, onApply, onClose }: { filters: Filters; anchor: HTMLElement | null; onApply: (filters: Filters) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(filters);
   const [facets, setFacets] = useState<Facets | null>(null);
   const [error, setError] = useState('');
   useEffect(() => { request<Facets>('/api/facets').then(setFacets, e => setError((e as Error).message)); }, []);
-  // A date field passes through years like 0002 and 0020 while one is typed, so a date takes effect once its year is
-  // whole, and the range is judged only then.
-  const whole = (date: string) => !date || date >= '1000';
-  const inOrder = (f: Filters) => !f.from || !f.to || f.from <= f.to;
-  const ready = (f: Filters) => f.range !== 'custom' || (whole(f.from) && whole(f.to) && inOrder(f));
-  const invalid = draft.range === 'custom' && whole(draft.from) && whole(draft.to) && !inOrder(draft);
   const change = (next: Partial<Filters>) => {
-    const filters = { ...draft, ...next };
     if (Object.entries(next).every(([key, value]) => draft[key as keyof Filters] === value)) return;
+    const filters = { ...draft, ...next };
     setDraft(filters);
-    if (ready(filters)) onApply(filters);
+    onApply(filters);
   };
   const types = facets?.types ?? [];
   const typeChoices: Choice[] = facets ? [
@@ -111,8 +173,7 @@ export function FilterPanel({ filters, anchor, onApply, onClose }: { filters: Fi
     </fieldset>
     <fieldset className="field"><legend>Date</legend>
       <Dropdown label="Date" value={draft.range} choices={RANGES.map(({ range, label }) => ({ value: range, label }))} onChange={range => change({ range: range as Range })} />
-      {draft.range === 'custom' && <div className="date-inputs"><label><span>From</span><input aria-label="From date" type="date" value={draft.from} max={draft.to || undefined} onChange={e => change({ from: e.target.value })} /></label><label><span>To</span><input aria-label="To date" type="date" value={draft.to} min={draft.from || undefined} onChange={e => change({ to: e.target.value })} /></label></div>}
-      {invalid && <p className="error-copy" role="alert">The end date must follow the start date.</p>}
+      {draft.range === 'custom' && <Calendar from={draft.from} to={draft.to} years={facets?.years ?? null} onChange={(from, to) => change({ from, to })} />}
     </fieldset>
     {error && <p className="error-copy" role="alert">{error}</p>}
   </Panel>;
