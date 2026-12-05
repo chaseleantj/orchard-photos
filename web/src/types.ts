@@ -44,14 +44,17 @@ export interface Status { app: string; version: string; platform: string; picker
 /** The opt-in check for a newer release, and the release it found, if any. */
 export interface Updates { enabled: boolean; update: { version: string; url: string } | null }
 /** The folder, as the path '', its subfolders and its file types, each with how many tiles the grid shows for it. */
-export interface Facets { folders: { path: string; count: number }[]; types: { type: string; count: number }[] }
+export interface Facets { folders: { path: string; count: number }[]; types: { type: string; count: number }[]; years: [number, number] | null }
 /** How many tiles of the date-ordered grid fall in each month (`YYYY-MM`), newest first. */
 export interface Timeline { months: { month: string; count: number }[]; total: number }
-export interface Results { items: Picture[]; total: number; offset: number; hasMore: boolean }
+/** A page of the grid. The first page also has, as `folders`, how many of its tiles each folder holds, counting its
+ *  subfolders, keyed by path; a folder with none is left out. */
+export interface Results { items: Picture[]; total: number; offset: number; hasMore: boolean; folders?: Record<string, number> }
 
 export const defaults: Filters = { folder: '', type: '', range: 'all', from: '', to: '' };
 export const RANGES: { range: Range; label: string; days?: number }[] = [{ range: 'today', label: 'Today', days: 1 }, { range: '7d', label: 'Past 7 days', days: 7 }, { range: '28d', label: 'Past 28 days', days: 28 }, { range: 'year', label: 'Past year', days: 365 }, { range: 'all', label: 'All' }, { range: 'custom', label: 'Custom range' }];
-const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** A date as its local day, `YYYY-MM-DD`. */
+export const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** The dates a filter selects. Presets are relative to now, so they stay correct when the app is left open. */
 function dateBounds({ range, from, to }: Filters) {
   const days = RANGES.find(r => r.range === range)?.days;
@@ -62,6 +65,7 @@ function dateBounds({ range, from, to }: Filters) {
 export const filterParams = (filters: Filters) => ({ folder: filters.folder, type: filters.type, ...dateBounds(filters), tz: String(-new Date().getTimezoneOffset()) });
 export function rangeLabel(filters: Filters) {
   if (filters.range !== 'custom') return RANGES.find(r => r.range === filters.range && r.days)?.label || '';
+  if (filters.from && filters.from === filters.to) return dateLabel(filters.from);
   return filters.from && filters.to ? `${dateLabel(filters.from)} – ${dateLabel(filters.to)}` : filters.from ? `From ${dateLabel(filters.from)}` : filters.to ? `Until ${dateLabel(filters.to)}` : '';
 }
 // A custom range with no dates yet selects every date, so it is not a filter.
@@ -107,7 +111,8 @@ export function savePreferences(preferences: Preferences) {
 export const unbroken = (text: string) => text.replace(/ /g, '\u00A0');
 /** A date as "Jun 12, 2026". With `full`, the time follows it, and a line too short for both breaks between them. */
 export function dateLabel(date: string, full = false) {
-  const moment = new Date(date);
+  // A bare day is read as local midnight, not UTC's, so it names the same day everywhere.
+  const moment = new Date(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00` : date);
   const day = moment.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   return full ? `${unbroken(day)}, ${unbroken(moment.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}` : day;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChartScatter, ChevronRight, FolderOpen, LayoutGrid, PanelLeft } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { AboutMenu } from './Panels';
-import type { Facets, LibraryStatus, View } from './types';
+import type { Facets, LibraryStatus } from './types';
 import { fileName, folderOf, request } from './types';
 
 interface Folder { path: string; count: number; children: Folder[] }
@@ -18,33 +18,27 @@ function tree(folders: Facets['folders']) {
 const ancestors = (path: string) => { const above: string[] = []; for (let at = folderOf(path); at; at = folderOf(at)) above.push(at); return above; };
 
 interface SidebarProps {
-  view: View; folder: string; root: string; revision: number; noun: string; library: LibraryStatus; version: string;
-  /** The open folder, whose button opens the folder panel, `choosing` while it is open. */
-  opened: { name: string; path: string }; choosing: boolean; chooser: React.Ref<HTMLButtonElement>;
-  expanded: boolean; toggle: React.Ref<HTMLButtonElement>;
-  onView: (view: View) => void; onFolder: (folder: string) => void; onChooser: () => void; onToggle: () => void;
+  folder: string; root: string; revision: number; noun: string;
+  /** How many tiles the grid shows in each folder for the search and filters, or null until the grid has loaded. */
+  counts: Record<string, number> | null; library: LibraryStatus; version: string;
+  /** Whether it is open. The header's button opens and shuts it. */
+  open: boolean;
+  onFolder: (folder: string) => void;
 }
 
-/** The sidebar: the button that collapses it, the two views, the open folder, and its folders as a tree, with the
- *  version at its foot. Collapsed, it is a rail of the button, the views and the folder. */
-export default function Sidebar({ view, folder, root, revision, noun, library, version, opened, choosing, chooser, expanded, toggle, onView, onFolder, onChooser, onToggle }: SidebarProps) {
-  const item = (label: string, icon: React.ReactNode) => <>{icon}<span className="side-label">{label}</span></>;
-  return <nav id="sidebar" className="sidebar" aria-label="Sidebar" data-collapsed={!expanded || undefined}>
-    <button ref={toggle} className="text-button side-item side-toggle" aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'} title={expanded ? 'Collapse sidebar' : 'Expand sidebar'} aria-keyshortcuts="Meta+B Control+B" aria-controls="sidebar" aria-expanded={expanded} onClick={onToggle}>{item('Collapse sidebar', <PanelLeft />)}</button>
-    <div className="side-group" role="group" aria-label="View">
-      <button className="text-button side-item" aria-pressed={view === 'grid'} aria-label="Grid" title="Grid" onClick={() => onView('grid')}>{item('Grid', <LayoutGrid />)}</button>
-      <button className="text-button side-item" aria-pressed={view === 'map'} aria-label="Map" title="Map by appearance" onClick={() => onView('map')}>{item('Map', <ChartScatter />)}</button>
-    </div>
-    <button ref={chooser} className="text-button side-item side-folder" aria-label={opened.name} title={`${opened.path}. Choose another folder`} aria-expanded={choosing} onClick={onChooser}>{item(opened.name, <FolderOpen />)}</button>
-    <Folders root={root} revision={revision} folder={folder} noun={noun} shown={expanded} onChoose={onFolder} />
-    <div className="side-foot side-about" inert={!expanded}><AboutMenu version={version} library={library} /></div>
+/** The sidebar: the open folder's folders as a tree, with the version at its foot. Shut, it is out of focus's and
+ *  assistive technology's reach. */
+export default function Sidebar({ folder, root, revision, counts, noun, library, version, open, onFolder }: SidebarProps) {
+  return <nav id="sidebar" className="sidebar" aria-label="Sidebar" data-open={open || undefined} inert={!open}>
+    <Folders root={root} revision={revision} counts={counts} folder={folder} noun={noun} onChoose={onFolder} />
+    <div className="side-foot"><AboutMenu version={version} library={library} /></div>
   </nav>;
 }
 
-/** Every image at the top, then the subfolders as a tree, each with how many tiles the grid shows for it. `folder` is
- *  the folder filter, which this only reads and sets through `onChoose`. `revision` refetches the counts when a scan
- *  changes them. `shown` hides it from focus and assistive technology while the sidebar is a rail. */
-function Folders({ root, revision, folder, noun, shown, onChoose }: { root: string; revision: number; folder: string; noun: string; shown: boolean; onChoose: (folder: string) => void }) {
+/** Every image at the top, then the subfolders as a tree, each with how many tiles the grid shows for it: `counts`,
+ *  which follow the search and filters, and until they arrive every image's. `folder` is the folder filter, which this
+ *  only reads and sets through `onChoose`. `revision` refetches the tree when a scan changes it. */
+function Folders({ root, revision, counts, folder, noun, onChoose }: { root: string; revision: number; counts: Record<string, number> | null; folder: string; noun: string; onChoose: (folder: string) => void }) {
   const [facets, setFacets] = useState<{ root: string; folders: Facets['folders'] } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -111,16 +105,17 @@ function Folders({ root, revision, folder, noun, shown, onChoose }: { root: stri
     element(to)?.focus();
   };
   const [scrolled, setScrolled] = useState(false);
-  return <div className="folders" inert={!shown} data-scrolled={scrolled || undefined} onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>
+  return <div className="folders" data-scrolled={scrolled || undefined} onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}>
     {top && <div ref={list} role="tree" aria-label="Folders" onKeyDown={move}>
       {rows.map(({ folder: node, level }) => {
         const name = node.path ? fileName(node.path) : `All ${noun}s`;
+        const count = counts ? counts[node.path] ?? 0 : node.count;
         return <div key={node.path || '/'} role="treeitem" className="folder" aria-level={level} aria-selected={node.path === folder} aria-expanded={node.children.length ? open.has(node.path) : undefined} tabIndex={node.path === stop ? 0 : -1}
-          title={node.path ? `${node.path}, ${node.count.toLocaleString()}` : undefined} style={{ '--level': level - 1 } as React.CSSProperties} onClick={() => choose(node)} onFocus={() => setCurrent(node.path)}>
+          data-empty={!count || undefined} title={node.path ? `${node.path}, ${count.toLocaleString()}` : undefined} style={{ '--level': level - 1 } as React.CSSProperties} onClick={() => choose(node)} onFocus={() => setCurrent(node.path)}>
           {/* Opens or closes the folder without showing it, as its row's arrow keys do. */}
           <span className="folder-toggle" aria-hidden="true" onClick={e => { if (!node.children.length) return; e.stopPropagation(); toggle(node.path); }}>{node.children.length > 0 && <ChevronRight />}</span>
           <span className="folder-name">{name}</span>
-          <span className="folder-count">{node.count.toLocaleString()}</span>
+          <span className="folder-count">{count.toLocaleString()}</span>
         </div>;
       })}
     </div>}

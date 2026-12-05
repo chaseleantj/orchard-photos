@@ -36,6 +36,8 @@ TYPES = ('photo', 'video', 'gif', 'raw')
 TYPE = f"""CASE WHEN i.mime LIKE '{VIDEO_MIMES}' THEN 'video' WHEN i.mime='image/gif' THEN 'gif'
            WHEN i.mime IN ({RAW_MIMES}) THEN 'raw' ELSE 'photo' END"""
 PREVIEW_EDGE = 4096
+# The earliest year the date filter's calendar offers.
+FIRST_YEAR = 1900
 # The most a viewer's time zone can be from UTC, in minutes.
 MAX_OFFSET = 1440
 # How many of the newest images are prepared for visual search while a scan still reads files, so a large folder can
@@ -244,7 +246,10 @@ class Library:
                              else 'Visual search is not set up yet.')
 
     def pictures(self, params, image_bytes=None):
+        """A page of the grid. The first page also says how many of its tiles each folder holds, as `folders`, so the
+        folder counts follow a search and the type and date filters."""
         where, values = self.filters(params)
+        everywhere = self.filters({**params, 'folder': ''})
         query = params.get('q', '').strip()[:1000]
         reference = params.get('similar', '')
         group = params.get('group', '')
@@ -260,9 +265,11 @@ class Library:
         visual = bool(image_bytes or reference or (query and params.get('mode') == 'visual'))
         if not visual:
             for word in query.split():
-                where.append("f.path LIKE ? ESCAPE '\\'")
-                values.append('%' + word.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%')
+                for clause, arguments in ((where, values), everywhere):
+                    clause.append("f.path LIKE ? ESCAPE '\\'")
+                    arguments.append('%' + word.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%')
             rows = self.tiles(where, values)
+            ranking = None
         else:
             self.require_search()
             ranking = dict(self.semantic.search(text=query, image_id=reference, image_bytes=image_bytes))
@@ -271,8 +278,27 @@ class Library:
                 own = db.execute('SELECT coalesce((SELECT group_id FROM image_groups WHERE image_id=?), ?)', (reference, reference)).fetchone()[0]
             rows = [row for row in self.tiles(where, values) if row['id'] in ranking]
             rows.sort(key=lambda row: (row['group'] == own, ranking[row['id']]), reverse=True)
-        return {'items': [dict(row) for row in rows[offset:offset + limit]], 'total': len(rows), 'offset': offset,
+        page = {'items': [dict(row) for row in rows[offset:offset + limit]], 'total': len(rows), 'offset': offset,
                 'hasMore': offset + limit < len(rows)}
+        if offset == 0:
+            page['folders'] = self.folder_counts(*everywhere, ranking)
+        return page
+
+    def folder_counts(self, where, values, keep=None):
+        """How many tiles the grid shows for each folder that has any, counting its subfolders too: distinct images, with
+        near-duplicates stacked as one. The open folder itself is the path ''. `keep`, when given, holds the only images a
+        visual search matched."""
+        with connect(self.directory) as db:
+            rows = db.execute(f'''SELECT DISTINCT f.folder, f.image_id, coalesce(g.group_id, f.image_id) FROM files f JOIN images i ON i.id=f.image_id
+                                  LEFT JOIN image_groups g ON g.image_id=f.image_id WHERE {' AND '.join(where)}''', values).fetchall()
+        folders: dict[str, set] = {}
+        for folder, image, tile in rows:
+            if keep is not None and image not in keep:
+                continue
+            parts = folder.split('/') if folder else []
+            for depth in range(len(parts) + 1):
+                folders.setdefault('/'.join(parts[:depth]), set()).add(tile)
+        return {path: len(tiles) for path, tiles in folders.items()}
 
     def timeline(self, params):
         """How many tiles the date-ordered grid shows in each month, newest first, in the viewer's time zone: the
@@ -294,22 +320,19 @@ class Library:
         return {'months': months, 'total': sum(month['count'] for month in months)}
 
     def facets(self):
-        """The folder, its subfolders and the file types present, each with how many tiles the grid shows for it:
-        distinct images, with near-duplicates stacked as one. The folder itself is the path ''. Types are the filter's
-        choices, in its order, and only those present."""
-        with connect(self.directory, rows=True) as db:
-            pairs = db.execute('''SELECT DISTINCT f.folder, coalesce(g.group_id, f.image_id) FROM files f
-                                  LEFT JOIN image_groups g ON g.image_id=f.image_id WHERE f.image_id IS NOT NULL''').fetchall()
+        """The folder, its subfolders and the file types present, each with how many tiles the grid shows for it. The
+        folder itself is the path ''. Types are the filter's choices, in its order, and only those present. `years`
+        are the first and last years the images are dated, which the date filter's calendar offers, or None."""
+        with connect(self.directory) as db:
             counts = dict(db.execute(f'''SELECT {TYPE}, count(DISTINCT coalesce(g.group_id, i.id))
                                          FROM images i LEFT JOIN image_groups g ON g.image_id=i.id GROUP BY 1''').fetchall())
-        folders: dict[str, set] = {}
-        for folder, tile in pairs:
-            # A folder counts the tiles in its subfolders too.
-            parts = folder.split('/') if folder else []
-            for depth in range(len(parts) + 1):
-                folders.setdefault('/'.join(parts[:depth]), set()).add(tile)
-        return {'folders': [{'path': path, 'count': len(tiles)} for path, tiles in sorted(folders.items(), key=lambda item: item[0].lower())],
-                'types': [{'type': kind, 'count': counts[kind]} for kind in TYPES if kind in counts]}
+            # A camera whose clock was never set can date a photo in year 1, which would fill the menu with empty years.
+            first, last = db.execute(f'''SELECT min(year), max(year) FROM (SELECT substr(coalesce(i.taken,f.modified),1,4) AS year
+                                        FROM files f JOIN images i ON i.id=f.image_id) WHERE year>='{FIRST_YEAR}' ''').fetchone()
+        folders = self.folder_counts(['f.image_id IS NOT NULL'], [])
+        return {'folders': [{'path': path, 'count': count} for path, count in sorted(folders.items(), key=lambda item: item[0].lower())],
+                'types': [{'type': kind, 'count': counts[kind]} for kind in TYPES if kind in counts],
+                'years': [int(first), int(last)] if first else None}
 
     def details(self, image_id):
         with connect(self.directory, rows=True) as db:
