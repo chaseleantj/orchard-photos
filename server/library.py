@@ -36,6 +36,8 @@ TYPES = ('photo', 'video', 'gif', 'raw')
 TYPE = f"""CASE WHEN i.mime LIKE '{VIDEO_MIMES}' THEN 'video' WHEN i.mime='image/gif' THEN 'gif'
            WHEN i.mime IN ({RAW_MIMES}) THEN 'raw' ELSE 'photo' END"""
 PREVIEW_EDGE = 4096
+# The earliest year the date filter's calendar offers.
+FIRST_YEAR = 1900
 # The most a viewer's time zone can be from UTC, in minutes.
 MAX_OFFSET = 1440
 # How many of the newest images are prepared for visual search while a scan still reads files, so a large folder can
@@ -319,13 +321,18 @@ class Library:
 
     def facets(self):
         """The folder, its subfolders and the file types present, each with how many tiles the grid shows for it. The
-        folder itself is the path ''. Types are the filter's choices, in its order, and only those present."""
+        folder itself is the path ''. Types are the filter's choices, in its order, and only those present. `years`
+        are the first and last years the images are dated, which the date filter's calendar offers, or None."""
         with connect(self.directory) as db:
             counts = dict(db.execute(f'''SELECT {TYPE}, count(DISTINCT coalesce(g.group_id, i.id))
                                          FROM images i LEFT JOIN image_groups g ON g.image_id=i.id GROUP BY 1''').fetchall())
+            # A camera whose clock was never set can date a photo in year 1, which would fill the menu with empty years.
+            first, last = db.execute(f'''SELECT min(year), max(year) FROM (SELECT substr(coalesce(i.taken,f.modified),1,4) AS year
+                                        FROM files f JOIN images i ON i.id=f.image_id) WHERE year>='{FIRST_YEAR}' ''').fetchone()
         folders = self.folder_counts(['f.image_id IS NOT NULL'], [])
         return {'folders': [{'path': path, 'count': count} for path, count in sorted(folders.items(), key=lambda item: item[0].lower())],
-                'types': [{'type': kind, 'count': counts[kind]} for kind in TYPES if kind in counts]}
+                'types': [{'type': kind, 'count': counts[kind]} for kind in TYPES if kind in counts],
+                'years': [int(first), int(last)] if first else None}
 
     def details(self, image_id):
         with connect(self.directory, rows=True) as db:

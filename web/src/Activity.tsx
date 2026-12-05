@@ -51,10 +51,10 @@ export function Activity({ library, condition, size, below, onSetUp }: { library
     <span className="sr-only" aria-live="polite">{jobs.map(job => job.label).join(', ')}</span>
     {/* A narrow window keeps the numbers and drops the words around them. */}
     {jobs.map(job => job.error
-      ? <button key={job.key} className="activity-item error-copy" title={library.search.error} onClick={onSetUp}><span>{job.label}<span className="wide-only"> · Try again</span></span></button>
+      ? <button key={job.key} className="activity-item error-copy" title={library.search.error} onClick={onSetUp}><span>{job.label}<span className="wide-only">. Try again</span></span></button>
       : <span key={job.key} className="activity-item" role="status" aria-label={workLabel(job)}><LoaderCircle className="spinner" /><span>{job.detail ? <><span className="wide-only">{job.label}: </span><span className="numbers">{job.detail}</span></> : job.label}</span></span>)}
     {condition === 'off' && !below.setUp && <button className="activity-item" onClick={onSetUp}>
-      <span>{SET_UP}<span className="wide-only"> · {megabytes(size)} MB, once</span></span>
+      <span>{SET_UP}<span className="wide-only"> ({megabytes(size)} MB, once)</span></span>
     </button>}
   </div>;
 }

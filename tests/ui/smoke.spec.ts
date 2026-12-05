@@ -45,7 +45,7 @@ test('opens a folder and browses, filters, maps and searches it', async ({ page 
 
   await test.step('the status line offers visual search in words, with its download size', async () => {
     const line = page.locator('.activity');
-    await expect(line.getByRole('button', { name: /^Set up visual search · \d+ MB, once$/ })).toBeVisible();
+    await expect(line.getByRole('button', { name: /^Set up visual search \(\d+ MB, once\)$/ })).toBeVisible();
     await expect(line.getByRole('progressbar')).toHaveCount(0);
   });
 
@@ -142,7 +142,7 @@ test('opens a folder and browses, filters, maps and searches it', async ({ page 
     await trips.click();
     await page.getByRole('button', { name: 'Hide sidebar' }).click();
     await expect(tree).toBeHidden();
-    await expect(meta).toHaveText(showing(plural(FIXTURE.trips, 'image'), ' · trips'));
+    await expect(meta).toHaveText(showing(plural(FIXTURE.trips, 'image'), ': trips'));
     await page.getByRole('button', { name: 'trips. Show all folders' }).click();
     await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
     await page.reload();
@@ -159,10 +159,35 @@ test('opens a folder and browses, filters, maps and searches it', async ({ page 
 
   await test.step('filters narrow the grid by type and date', async () => {
     await filter(page, 'File type', /^Photos/);
-    await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image'), ' · Photos'));
+    await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image'), ': Photos'));
     await filter(page, 'File type', 'All types');
     await filter(page, 'Date', 'Past year');
-    await expect(meta).toHaveText(showing(plural(FIXTURE.today, 'image'), ' · Past year'));
+    await expect(meta).toHaveText(showing(plural(FIXTURE.today, 'image'), ': Past year'));
+    await filter(page, 'Date', 'All');
+    await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
+  });
+
+  await test.step('a custom range is two clicks on the calendar, either way round', async () => {
+    await filter(page, 'Date', 'Custom range');
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const panel = page.getByRole('dialog', { name: 'Filters' });
+    const pick = async (label: string, choice: string) => {
+      await panel.getByRole('button', { name: new RegExp(`^${label},`) }).click();
+      await page.getByRole('dialog', { name: label }).getByRole('button', { name: choice, exact: true }).click();
+    };
+    await pick('Year', '2020');
+    await pick('Month', 'Jun');
+    await panel.getByRole('button', { name: /June 20, 2020/ }).click();
+    // The day has no images, so the count stands alone.
+    await expect(meta).toHaveText('0 images: Jun 20, 2020');
+    await panel.getByRole('button', { name: /June 10, 2020/ }).click();
+    await expect(meta).toHaveText(showing(plural(FIXTURE.trips, 'image'), ': Jun 10, 2020 – Jun 20, 2020'));
+    // The arrow keys move from the day with focus, in whichever month is shown.
+    await panel.getByRole('button', { name: 'Next month' }).click();
+    await panel.getByRole('button', { name: /July 1, 2020/ }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(panel.getByRole('button', { name: /July 2, 2020/ })).toBeFocused();
+    await page.keyboard.press('Escape');
     await filter(page, 'Date', 'All');
     await expect(meta).toHaveText(showing(plural(FIXTURE.images, 'image')));
   });
