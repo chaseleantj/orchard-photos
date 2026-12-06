@@ -270,7 +270,9 @@ class ScannerTests(unittest.TestCase):
         for age, color in enumerate(('red', 'green', 'blue')):
             moment = 1_700_000_000_000_000_000 - age * 86_400_000_000_000
             os.utime(self.root / f'{color}.png', ns=(moment, moment))
+        # The clock starts near zero, as on a machine that has just booted.
         with patch('server.scanner.WORKERS', 1), patch('server.scanner.COMMIT_SECONDS', 60), \
+                patch('server.scanner.time.monotonic', return_value=1.0), \
                 patch.object(self.scanner, '_examine', side_effect=after_the_first):
             self.scanner.scan(committed=committed)
         self.assertEqual(sizes, [1, 3])
