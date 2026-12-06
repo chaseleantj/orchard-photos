@@ -411,7 +411,9 @@ class Scanner:
         # A network drive that stops answering can still be listed, so a run of files that can't be reached stops the
         # scan too. One file alone may just be damaged, and is left to the next scan.
         stop_after = min(UNREACHED_RUN, len(changed))
-        queue, reading, read, last_commit = iter(changed), {}, [], 0.0
+        # The first files read are committed at once. The monotonic clock may start near zero, as on Linux soon after
+        # boot, so the last commit starts infinitely long ago rather than at 0.
+        queue, reading, read, last_commit = iter(changed), {}, [], float('-inf')
         with ThreadPoolExecutor(WORKERS) as pool:
             try:
                 while True:
