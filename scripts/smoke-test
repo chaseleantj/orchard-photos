@@ -124,7 +124,10 @@ def main():
             script = re.search(r'src="(/assets/[^"]+\.js)"', response.read().decode())
         if not script:
             sys.exit('FAIL: the page does not load its script. Is dist/ built?')
-        urllib.request.urlopen(url + script[1], timeout=30).close()
+        with urllib.request.urlopen(url + script[1], timeout=30) as response:
+            kind = response.headers.get_content_type()
+        if kind != 'text/javascript':
+            sys.exit(f'FAIL: the script is served as {kind}, so browsers refuse to run it.')
         print('PASS: the page and its script load.')
         if args.visual:
             call(f'{url}/api/search/index', b'{}')

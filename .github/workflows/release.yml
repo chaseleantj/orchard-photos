@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Mac DMG and the Windows zip, opens each the way a user would to test it, and attaches both to a draft
+# Builds the Mac DMG and the Windows zip, starts each app without its window to test it, and attaches both to a draft
 # release when a v* tag is pushed. Started by hand, it builds and tests them, and keeps them as workflow artifacts.
 on:
   push:
@@ -69,6 +69,12 @@ jobs:
         with:
           path: ~/orchard-data/models
           key: release-model-${{ runner.os }}-${{ hashFiles('server/semantic.py') }}
+      # Another program on a user's PC may have set the type of .js files to text/plain in the registry, which Python's
+      # mimetypes reads through HKEY_CLASSES_ROOT. The page's script must still be served as JavaScript.
+      - name: Set .js files to plain text in the registry
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: reg add HKCU\Software\Classes\.js /v "Content Type" /d text/plain /f
       - name: Smoke test
         run: python scripts/smoke-test --launcher "$LAUNCHER" --visual --data-dir ~/orchard-data
       - name: Show the app's log
