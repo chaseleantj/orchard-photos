@@ -43,6 +43,9 @@ SECURITY_HEADERS = {
     'X-Frame-Options': 'DENY',
     'X-Content-Type-Options': 'nosniff',
 }
+# Python's own table of file types. mimetypes.guess_type also reads the Windows registry, where another program may have
+# set .js to text/plain, and with nosniff the browser then refuses the page's script.
+FILE_TYPES = mimetypes.MimeTypes()
 # How long Show in folder waits to hear whether xdg-open found no app. One still running after this found one.
 OPENER_SECONDS = 3
 
@@ -380,7 +383,7 @@ class Handler(BaseHTTPRequestHandler):
             elif route == ('/api/map', False):
                 self.json(self.app.current().map(params))
             elif re.fullmatch(r'/api/atlas/\d+', url.path) and not post:
-                self.file(self.app.current().atlas.sheet_path(int(url.path.rsplit('/', 1)[1])))
+                self.file(self.app.current().atlas.sheet_path(int(url.path.rsplit('/', 1)[1])), mime='image/webp')
             elif url.path.startswith('/api/images/'):
                 self.image(url.path.strip('/').split('/')[2:], params, post)
             elif url.path.startswith('/api/') or post:
@@ -458,7 +461,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
         else:
             self.send_response(200)
-        self.send_header('Content-Type', mime or mimetypes.guess_type(path)[0] or 'application/octet-stream')
+        self.send_header('Content-Type', mime or FILE_TYPES.guess_type(path)[0] or 'application/octet-stream')
         self.send_header('Content-Length', str(end - start + 1))
         self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Cache-Control', cache)

@@ -5,6 +5,7 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 import io
 import json
+import mimetypes
 from pathlib import Path
 import subprocess
 import tempfile
@@ -16,6 +17,7 @@ from unittest.mock import Mock, patch
 from server.api import (
     APP,
     RECENT_LIMIT,
+    ROOT,
     SECURITY_HEADERS,
     App,
     Handler,
@@ -196,12 +198,16 @@ class HandlerTests(unittest.TestCase):
             handler = self.dispatch('/api/scan', {**LOCAL, 'Content-Type': 'application/json', 'Content-Length': '2'}, True, b'{}')
         thread.assert_called_once_with(target=handler.server.app.current.return_value.scan, kwargs={'retry': True}, daemon=True)
 
-    def test_every_response_says_it_may_not_be_framed_or_sniffed(self):
+    def serve(self, app):
         server = Server(('127.0.0.1', 0), Handler)
-        server.app = Mock(**{'status.return_value': {}})
+        server.app = app
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
+        return server
+
+    def test_every_response_says_it_may_not_be_framed_or_sniffed(self):
+        server = self.serve(Mock(**{'status.return_value': {}}))
         own, rebound = f'127.0.0.1:{server.server_port}', f'attacker.example:{server.server_port}'
         for method, path, host, status in (('GET', '/api/status', own, 200), ('GET', '/', own, 200), ('PUT', '/api/status', own, 501),
                                            ('GET', '/api/status', rebound, 403)):
@@ -216,6 +222,26 @@ class HandlerTests(unittest.TestCase):
                     self.assertEqual(response.getheader(name), value)
         self.assertIn("frame-ancestors 'none'", SECURITY_HEADERS['Content-Security-Policy'])
         self.assertEqual(SECURITY_HEADERS['X-Frame-Options'], 'DENY')
+
+    def test_the_page_s_files_keep_their_types_whatever_the_computer_s_settings_say(self):
+        types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png'}
+        server = self.serve(Mock())
+        # Stands in for the Windows registry, which init reads into this table.
+        mimetypes.init()
+        with patch.dict(mimetypes.types_map, dict.fromkeys(types, 'text/plain')):
+            for path in (ROOT / 'dist').rglob('*.*'):
+                with self.subTest(path=path.name):
+                    connection = HTTPConnection('127.0.0.1', server.server_port, timeout=10)
+                    self.addCleanup(connection.close)
+                    connection.request('GET', '/' + path.relative_to(ROOT / 'dist').as_posix())
+                    response = connection.getresponse()
+                    response.read()
+                    self.assertEqual((response.status, response.getheader('Content-Type')), (200, types[path.suffix]))
+
+    def test_map_sheets_are_sent_as_webp(self):
+        # Python 3.12's own table of types has no .webp.
+        handler = self.dispatch('/api/atlas/0', LOCAL)
+        handler.file.assert_called_once_with(handler.server.app.current.return_value.atlas.sheet_path.return_value, mime='image/webp')
 
     def test_static_and_image_path_traversal_cannot_read_files(self):
         for path in ('/../server/api.py', '/../../etc/passwd', '/api/images/../original', '/api/images/%2e%2e/original'):
